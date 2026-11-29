@@ -375,7 +375,7 @@ ohnpay-sdk/
 - ใช้ **Bun** workspaces + `bun test`
 - Build JS ใช้ `bun build` ส่วน `.d.ts` ใช้ `tsc --emitDeclarationOnly` *(หรือใช้ tsup ดู §12-Q7)*
 - ทุก package ใช้เวอร์ชันเดียวกันและ publish พร้อมกัน ตั้งด้วย `bun scripts/version.ts set` แล้ว push tag `vX.Y.Z` ไม่ใช้ changesets เพราะไม่มี package ไหนออกเวอร์ชันแยก ขั้นตอนอยู่ใน `docs/11-sdk-release.md` ของ repo ohnpay
-- `ohnpay.js` ขึ้น `js.ohnpay.com/v1/ohnpay.js` (Cloudflare Workers static assets, `cdn/`) ทับไฟล์ใน `v1/` ได้เฉพาะการเปลี่ยนที่ไม่ทำให้ของเดิมพังเท่านั้น Staging ใช้ `staging-js.ohnpay.com` ซึ่งตาม `main` และเป็น build เดียวที่เชื่อ host `staging-checkout` กับ `staging-sandbox-checkout` core บน `js.ohnpay.com` ไม่เชื่อ host ของ Staging
+- `ohnpay.js` ขึ้น `js.ohnpay.com/v1/ohnpay.js` (Cloudflare Workers static assets, `cdn/`) ทับไฟล์ใน `v1/` ได้เฉพาะการเปลี่ยนที่ไม่ทำให้ของเดิมพังเท่านั้น Staging ใช้ `staging-js.ohnpay.com` ซึ่งตาม `main` โค้ดของ SDK รู้จักแค่ host ของ Live กับ Sandbox ส่วน host ที่แต่ละ deploy เชื่อเพิ่มกำหนดใน `cdn/environments.ts` ตอน build (Staging เพิ่ม `staging-checkout` กับ `staging-sandbox-checkout` ส่วน Production ไม่เพิ่มอะไร) core บน `js.ohnpay.com` จึงไม่เชื่อ host ของ Staging
 - **Size budget:** `ohnpay.js` min+gzip ไม่เกิน **5 KB** และ `@ohnpay/react` / `vue` (ไม่รวม core) ไม่เกิน **1 KB** ใช้ CI ตรวจขนาด
 - Browser ที่รองรับ: Safari iOS 15+, Chrome Android 100+ และ desktop evergreen
 - ห้ามมี runtime dependency ใน `@ohnpay/js` และ `ohnpay`

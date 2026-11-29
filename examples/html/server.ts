@@ -18,6 +18,7 @@
  */
 import OhnPay, { OhnPaySignatureError, verifyWebhook } from "ohnpay";
 import type { Mode, WebhookEvent } from "ohnpay";
+import { coreDefine } from "../../cdn/environments";
 import reactPage from "./react.html";
 import vuePage from "./vue.html";
 
@@ -52,8 +53,9 @@ const realApi = process.env.OHNPAY_API_KEY
 
 /**
  * The core this shop serves at /ohnpay.js. Against Ohnpay's Staging the shop
- * needs the staging core, the only build that trusts the Staging checkout
- * hosts; everywhere else it serves the package build, as js.ohnpay.com would.
+ * needs the core built as staging-js.ohnpay.com builds it, the only one that
+ * trusts the Staging checkout hosts (cdn/environments.ts); everywhere else it
+ * serves the package build, as js.ohnpay.com would.
  */
 const coreScript = process.env.OHNPAY_BASE_URL?.includes("staging")
   ? await buildStagingCore()
@@ -64,7 +66,7 @@ async function buildStagingCore(): Promise<string> {
     entrypoints: [new URL("../../packages/js/src/standalone.ts", import.meta.url).pathname],
     target: "browser",
     format: "iife",
-    define: { OHNPAY_STAGING_BUILD: "true" },
+    define: coreDefine("staging"),
   });
   if (!result.success) {
     throw new AggregateError(result.logs, "staging core build failed");

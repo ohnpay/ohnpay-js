@@ -1,24 +1,27 @@
 // Build the files served at js.ohnpay.com (production) or staging-js.ohnpay.com
 // (staging) into cdn/public, ready for `wrangler deploy --env <environment>`.
-//   bun scripts/build-cdn.ts <staging|production>
+//   bun scripts/build-cdn.ts <environment in cdn/environments.ts>
 import { cp, mkdir, rm } from "node:fs/promises";
+import { CDN_ENVIRONMENTS, coreDefine, type CdnEnvironment } from "../cdn/environments.ts";
 import { VERSION } from "../packages/js/src/constants.ts";
-
-const ENVIRONMENTS = ["staging", "production"] as const;
-type Environment = (typeof ENVIRONMENTS)[number];
 
 /** The core's min+gzip budget, the same as the package build (SPEC §9). */
 const SIZE_BUDGET_BYTES = 5120;
 
-const STAGING_HOST_MARKER = "staging-checkout.ohnpay.com";
+/** Live and Sandbox: the hosts every build trusts. */
+const BASE_CHECKOUT_ORIGINS = ["https://checkout.ohnpay.com", "https://sandbox-checkout.ohnpay.com"];
+
+/** A checkout host as it appears in the built file. */
+const CHECKOUT_ORIGIN_PATTERN = /https:\/\/[a-z0-9.-]*checkout[a-z0-9.-]*/g;
 
 const root = new URL("../", import.meta.url);
 const outDir = new URL("cdn/public/", root);
 
 const environment = readEnvironment(process.argv[2]);
-const core = await buildCore(environment);
+checkProductionHasNoExtras();
 
-checkStagingHosts(core, environment);
+const core = await buildCore(environment);
+checkTrustedOrigins(core, environment);
 checkSize(core);
 
 await rm(outDir, { recursive: true, force: true });
@@ -28,25 +31,32 @@ await cp(new URL("cdn/static/", root), outDir, { recursive: true });
 
 console.log(`cdn/public: ohnpay.js ${VERSION} for ${environment}`);
 
-function readEnvironment(value: string | undefined): Environment {
-  if (!ENVIRONMENTS.includes(value as Environment)) {
-    throw new Error("usage: bun scripts/build-cdn.ts <staging|production>");
+function readEnvironment(value: string | undefined): CdnEnvironment {
+  const environments = Object.keys(CDN_ENVIRONMENTS);
+
+  if (value === undefined || !environments.includes(value)) {
+    throw new Error(`usage: bun scripts/build-cdn.ts <${environments.join("|")}>`);
   }
 
-  return value as Environment;
+  return value as CdnEnvironment;
+}
+
+/** js.ohnpay.com is what merchants load: a host added to it by mistake would reach every store. */
+function checkProductionHasNoExtras(): void {
+  if (CDN_ENVIRONMENTS.production.extraCheckoutOrigins.length > 0) {
+    throw new Error("cdn/environments.ts gives production extra checkout origins; only Live and Sandbox are allowed");
+  }
 }
 
 /** The IIFE core with its version and environment in a banner, so a deployed file says what it is. */
-async function buildCore(environment: Environment): Promise<string> {
+async function buildCore(environment: CdnEnvironment): Promise<string> {
   const result = await Bun.build({
     entrypoints: [new URL("packages/js/src/standalone.ts", root).pathname],
     target: "browser",
     format: "iife",
     minify: true,
     banner: `/*! ohnpay.js ${VERSION} (${environment}) */`,
-    define: {
-      OHNPAY_STAGING_BUILD: environment === "staging" ? "true" : "false",
-    },
+    define: coreDefine(environment),
   });
   if (!result.success) {
     throw new AggregateError(result.logs, "ohnpay.js build failed");
@@ -55,16 +65,19 @@ async function buildCore(environment: Environment): Promise<string> {
   return result.outputs[0]!.text();
 }
 
-/** The production core must never trust a Staging checkout host; the staging core must. */
-function checkStagingHosts(core: string, environment: Environment): void {
-  const trustsStaging = core.includes(STAGING_HOST_MARKER);
+/** Read the hosts back out of the built file: they must be exactly Live, Sandbox and this environment's extras. */
+function checkTrustedOrigins(core: string, environment: CdnEnvironment): void {
+  const expected = new Set([...BASE_CHECKOUT_ORIGINS, ...CDN_ENVIRONMENTS[environment].extraCheckoutOrigins]);
+  const found = new Set(core.match(CHECKOUT_ORIGIN_PATTERN));
 
-  if (environment === "production" && trustsStaging) {
-    throw new Error("the production core trusts a Staging checkout host");
+  const missing = [...expected].filter((origin) => !found.has(origin));
+  const unexpected = [...found].filter((origin) => !expected.has(origin));
+
+  if (missing.length > 0 || unexpected.length > 0) {
+    throw new Error(`ohnpay.js for ${environment} trusts the wrong checkout hosts: missing ${missing}, unexpected ${unexpected}`);
   }
-  if (environment === "staging" && !trustsStaging) {
-    throw new Error("the staging core does not trust the Staging checkout hosts");
-  }
+
+  console.log(`trusts: ${[...found].join(", ")}`);
 }
 
 function checkSize(core: string): void {
