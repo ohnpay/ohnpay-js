@@ -7,8 +7,8 @@ The spec is `SPEC.md` (in Thai). The Merchant API contract is `docs/04-api.md` i
 
 - `packages/node` — `ohnpay`, the Server SDK: signs Merchant API requests, `orders.*`, `webhooks.verify`. Runs on Node 18+, Bun, Deno and Cloudflare Workers.
 - `packages/js` — `@ohnpay/js`. Two builds from one source: `dist/ohnpay.js` (IIFE, the core: inline, modal, redirect) served at `js.ohnpay.com/v1/`, and the npm package, which is only the loader `loadOhnPay()` plus types, like Stripe.js. Keep core code out of `src/index.ts`. `ohnpay.js` must stay under 5 KB min+gzip (`scripts/check-size.ts`).
-- `packages/react`, `packages/vue` — thin wrappers over `@ohnpay/js`. *(M3, not started)*
-- `examples/html` — a fake shop (`localhost:4000`) and a mock checkout frame (`localhost:4001`) speaking the SPEC §5 protocol: `bun run --cwd examples/html dev`. `127.0.0.1:4000` is a site outside the Allowed origins.
+- `packages/react`, `packages/vue` — thin wrappers over `@ohnpay/js` (`<OhnPayCheckout>` and `useOhnPayCheckout()`), built on its `mountCheckout()`. Builds keep `react`/`vue` and `@ohnpay/js` external; each stays under 1 KB min+gzip. The React build starts with `"use client"`.
+- `examples/html` — a fake shop (`localhost:4000`, plus `/react` and `/vue`) and a mock checkout frame (`localhost:4001`) speaking the SPEC §5 protocol: `bun run --cwd examples/html dev`. `127.0.0.1:4000` is a site outside the Allowed origins.
 
 ## Rules
 
@@ -16,7 +16,8 @@ The spec is `SPEC.md` (in Thai). The Merchant API contract is `docs/04-api.md` i
 - Published code must not depend on Bun. Use only Web APIs available on every target: `fetch`, `crypto.subtle`, `TextEncoder`, `AbortSignal`. No `Bun.*`, no `node:*`, no `Buffer`.
 - No runtime dependencies in `ohnpay` or `@ohnpay/js`. `react` and `vue` are peer dependencies of their wrappers.
 - Money is a 2-decimal string (`"1500.00"`) in and out. Never a number, never rounded by the SDK.
-- Browser tests use happy-dom registered per test file (`packages/js/test/dom.ts`), never in a preload: the Server SDK's tests share the process and must see no `window`.
+- Workspace packages resolve to their source through `paths` in `tsconfig.base.json`, so tests need no build. `examples/` has its own tsconfig without them and uses the built packages.
+- Browser tests use happy-dom registered per test file (`packages/js/test/dom.ts`), never in a preload: the Server SDK's tests share the process and must see no `window`. Vue reads `document` when it loads, so Vue tests import it after the DOM exists.
 - The Server SDK refuses to run in a browser: the secret key must never reach a client.
 - The browser SDK holds no key, never sets an amount, and is never the source of truth for payment status. Every doc and example says the merchant confirms an Order from its server (`orders.retrieve` or a verified webhook).
 - Response types must accept unknown fields, enum values, error codes and event types: Spec v2 adds them without a new version.

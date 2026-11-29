@@ -25,6 +25,7 @@ export type OhnPayErrorCode = Open<
   | "frame_load_timeout"
   | "origin_not_allowed"
   | "order_not_found"
+  | "script_load_failed"
   | "internal_error"
 >;
 

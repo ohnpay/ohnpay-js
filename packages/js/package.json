@@ -19,7 +19,7 @@
     }
   },
   "scripts": {
-    "build": "rm -rf dist && bun build src/index.ts --outfile dist/index.js --format esm --target browser && bun build src/index.ts --outfile dist/index.cjs --format cjs --target browser && bun build src/standalone.ts --outfile dist/ohnpay.js --format iife --target browser --minify && tsc -p tsconfig.build.json && bun scripts/check-size.ts",
+    "build": "rm -rf dist && bun build src/index.ts --outfile dist/index.js --format esm --target browser && bun build src/index.ts --outfile dist/index.cjs --format cjs --target browser && bun build src/standalone.ts --outfile dist/ohnpay.js --format iife --target browser --minify && tsc -p tsconfig.build.json && bun ../../scripts/check-size.ts src/standalone.ts 5120",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {

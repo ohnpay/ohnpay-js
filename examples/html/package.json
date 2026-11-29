@@ -3,6 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --filter @ohnpay/js build && bun server.ts"
+    "dev": "bun run --cwd ../.. build && bun server.ts"
+  },
+  "dependencies": {
+    "@ohnpay/react": "workspace:*",
+    "@ohnpay/vue": "workspace:*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "vue": "^3.5.0"
   }
 }

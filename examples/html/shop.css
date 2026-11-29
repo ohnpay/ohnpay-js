@@ -1,0 +1,8 @@
+body { margin: 0; font-family: system-ui, sans-serif; color: #0f172a; background: #f8fafc; }
+main { max-width: 640px; margin: 0 auto; padding: 24px 16px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+button { padding: 10px 16px; border: 0; border-radius: 8px; background: #0f172a; color: #fff; font: inherit; cursor: pointer; }
+button.secondary { background: #e2e8f0; color: #0f172a; }
+.pay { margin-top: 16px; background: #fff; border-radius: 12px; overflow: hidden; }
+.confirmed { margin-top: 16px; font-weight: 600; }
+pre { margin-top: 16px; padding: 12px; background: #0f172a; color: #e2e8f0; border-radius: 8px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 80px; }

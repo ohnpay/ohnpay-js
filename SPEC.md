@@ -279,7 +279,10 @@ import { OhnPayCheckout } from '@ohnpay/react';
 - mount ใน `useEffect` แล้วคืน `handle.destroy` เป็น cleanup ต้องรองรับ StrictMode ที่ mount สองรอบ
 - เปลี่ยน `paymentUrl` หรือ `mode` → destroy แล้ว mount ใหม่
 - เปลี่ยน callback → **ไม่** mount ใหม่ (เก็บ callback ล่าสุดไว้ใน ref)
-- `mode="modal"`: component ไม่ render อะไรให้เห็น เปิด modal ทันทีที่ mount *(หรือจะทำเป็น hook `useOhnPayCheckout()` ที่คืน `open()` ดู §12-Q6)*
+- `mode` ของ component ค่าเริ่มต้นคือ `"inline"` ส่วน `mode="modal"` ไม่ render อะไรให้เห็น เปิด modal ทันทีที่ mount
+- modal ที่เปิดจากปุ่มใช้ hook `useOhnPayCheckout()` คืน `{ open(paymentUrl), close(), isOpen, lastStatus }` และปิดเองตอน unmount (ตัดสิน 2026-11-29 เดิม Q6: ทำทั้งสองแบบ)
+- error ทุกอย่าง รวมถึงที่ `checkout()` throw และโหลด script ไม่ได้ (`script_load_failed`) ไปที่ `onError` เพราะหลัง `await` ไม่มีใครรับ throw ได้ ถ้าไม่มี `onError` จะเขียนลง `console.error`
+- ทั้งสอง wrapper ใช้ `mountCheckout()` ของ `@ohnpay/js` ที่ยกเลิกได้ระหว่างโหลด build ของ React มี `"use client"` เป็นบรรทัดแรกสำหรับ Next.js App Router
 
 ### 7.2 Vue 3
 ```vue
@@ -291,6 +294,7 @@ import { OhnPayCheckout } from '@ohnpay/react';
 ```
 - mount ใน `onMounted` และ destroy ใน `onBeforeUnmount`, `watch` ค่า `paymentUrl` / `mode`
 - Doc ต้องแนะนำร้านที่ใช้ Nuxt ให้ห่อด้วย `<ClientOnly>`
+- ใช้ render function ไม่มี SFC จึงไม่ต้องมี compiler ของ Vue ตอน build และมี composable `useOhnPayCheckout()` แบบเดียวกับ React (`isOpen`, `lastStatus` เป็น ref)
 
 ---
 
@@ -424,8 +428,7 @@ ohnpay-sdk/
 | # | คำถาม | ข้อเสนอ |
 |---|---|---|
 | Q4 | ถ้า host page ไม่อยู่ใน Allowed origins SDK จะรู้ได้ยังไง (browser ไม่แจ้ง error ตอน `frame-ancestors` บล็อก) | หน้า `origin_not_allowed` ของ route `/e/` ไม่มีข้อมูลของ Order เลย จึงให้ฝังได้ทุกที่และส่ง `error { origin_not_allowed }` ด้วย `targetOrigin '*'` ได้ ส่วนกรณี `parent` ที่ส่งมาไม่ตรงกับหน้าจริง ใช้ `frame_load_timeout` |
-| Q6 | React modal เป็น component หรือ hook | ทำทั้งสองแบบ: `<OhnPayCheckout mode="inline">` + `useOhnPayCheckout()` สำหรับ modal |
-| Q7 | Build `.d.ts` ด้วย `tsc` หรือ tsup | ลอง `bun build` + `tsc` ก่อน ถ้ายุ่งค่อยย้ายไป tsup |
+| Q7 | Build `.d.ts` ด้วย `tsc` หรือ tsup | ใช้ `bun build` + `tsc` ได้ดีทุก package แล้ว ยังไม่ต้องใช้ tsup |
 | Q11 | SDK ยอมรับ `paymentUrl` ของ `pay.ohnpay.com` เดิมด้วยไหม ช่วงที่ยังย้ายโดเมน | ไม่ยอม ย้ายโดเมนเสร็จแล้ว (Staging 2026-11-29) |
 | Q12 | browser ที่บล็อก cookie แบบ Partitioned มีมากแค่ไหน (โดยเฉพาะ Safari) | ทดสอบใน M2 ถ้าเยอะ ให้ modal บนมือถือใช้ redirect เป็นค่าเริ่มต้น |
 
@@ -436,6 +439,7 @@ ohnpay-sdk/
 - โดเมน: `api.ohnpay.com`, `checkout.ohnpay.com`, `js.ohnpay.com` (เดิม Q8)
 - อายุ Order คือ `expiresIn` ของ Spec v2 (ค่าเริ่มต้น 900 วินาที สูงสุด 86400) + Grace period 10 นาที ไม่มี session แยก (เดิม Q9)
 - ใช้ Bun (เดิม Q10)
+- React modal ทำทั้ง component (`mode="modal"`) และ hook `useOhnPayCheckout()` (เดิม Q6 ตัดสิน 2026-11-29)
 - `@ohnpay/js` บน npm เป็น loader ที่โหลด core จาก CDN แบบ Stripe (เดิม Q1 ตัดสิน 2026-11-29)
 - v1 มีแค่ทาง "server ของร้านสร้าง Order" เพราะปลอดภัยกว่า ทางหน้าบ้านสร้าง Order เลื่อนไป §13
 

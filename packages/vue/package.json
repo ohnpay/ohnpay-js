@@ -1,0 +1,34 @@
+{
+  "name": "@ohnpay/vue",
+  "version": "0.1.0",
+  "description": "Vue 3 components for Ohnpay checkout: OhnPayCheckout and useOhnPayCheckout.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "scripts": {
+    "build": "rm -rf dist && bun build src/index.ts --outfile dist/index.js --format esm --target browser --external vue --external @ohnpay/js && bun build src/index.ts --outfile dist/index.cjs --format cjs --target browser --external vue --external @ohnpay/js && tsc -p tsconfig.build.json && bun ../../scripts/check-size.ts src/index.ts 1024 vue @ohnpay/js",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ohnpay/js": "workspace:*"
+  },
+  "peerDependencies": {
+    "vue": ">=3.3"
+  },
+  "devDependencies": {
+    "vue": "^3.5.0"
+  }
+}

@@ -11,6 +11,9 @@
  * browser's `onStatus`. Open http://127.0.0.1:4000 to see a site that is not in
  * the Allowed origins.
  */
+import reactPage from "./react.html";
+import vuePage from "./vue.html";
+
 const SHOP_PORT = 4000;
 const CHECKOUT_PORT = 4001;
 const CHECKOUT_ORIGIN = `http://localhost:${CHECKOUT_PORT}`;
@@ -45,6 +48,10 @@ Bun.serve({
       new Response(Bun.file(new URL("./shop.html", import.meta.url)), {
         headers: { "Content-Type": "text/html; charset=utf-8" },
       }),
+
+    // The same shop in React and Vue, bundled by Bun from the built @ohnpay/react and @ohnpay/vue.
+    "/react": reactPage,
+    "/vue": vuePage,
 
     "/ohnpay.js": () => new Response(Bun.file(new URL("../../packages/js/dist/ohnpay.js", import.meta.url))),
 

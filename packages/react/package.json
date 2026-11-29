@@ -1,0 +1,37 @@
+{
+  "name": "@ohnpay/react",
+  "version": "0.1.0",
+  "description": "React components for Ohnpay checkout: OhnPayCheckout and useOhnPayCheckout.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "scripts": {
+    "build": "rm -rf dist && bun build src/index.ts --outfile dist/index.js --format esm --target browser --external react --external @ohnpay/js --banner '\"use client\";' && bun build src/index.ts --outfile dist/index.cjs --format cjs --target browser --external react --external @ohnpay/js --banner '\"use client\";' && tsc -p tsconfig.build.json && bun ../../scripts/check-size.ts src/index.ts 1024 react @ohnpay/js",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ohnpay/js": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}
