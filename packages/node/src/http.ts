@@ -1,0 +1,258 @@
+import { hmacHex, importHmacKey, type HmacKey } from "./crypto.ts";
+import {
+  OhnPayAPIError,
+  OhnPayAuthenticationError,
+  OhnPayConnectionError,
+  OhnPayRateLimitError,
+  type ApiErrorFields,
+} from "./errors.ts";
+import { VERSION } from "./version.ts";
+
+/** What the HTTP client needs; `OhnPay` fills in the defaults. */
+export interface HttpClientConfig {
+  apiKey: string;
+  secretKey: string;
+  baseUrl: string;
+  timeoutMs: number;
+  maxRetries: number;
+  fetch: typeof fetch;
+}
+
+/** One call to the Merchant API. */
+export interface ApiRequest {
+  method: "GET" | "POST";
+  /** Path below the base URL, e.g. `/orders/txn_…`. */
+  path: string;
+  query?: Record<string, string>;
+  body?: unknown;
+  /**
+   * Whether a failure with no answer, a 5xx or a 429 may be sent again.
+   * Only `GET` and `POST /orders` (idempotent through `orderId` + same body) are.
+   */
+  retryable: boolean;
+}
+
+/** The parts of a request that `X-Signature` covers. */
+export interface SignedParts {
+  timestamp: number;
+  method: string;
+  /** Path with query string exactly as sent, e.g. `/v1/orders?orderId=A001`. */
+  path: string;
+  rawBody: string;
+}
+
+/** Longest `Retry-After` the SDK waits for itself; a longer one is the caller's decision. */
+const MAX_RETRY_AFTER_SECONDS = 60;
+
+const BASE_RETRY_DELAY_MS = 500;
+
+/**
+ * `X-Signature` of Spec v2: HMAC-SHA256 hex of `{timestamp}.{METHOD}.{path}.{rawBody}`
+ * with the secret key. Exported for tests and for callers who sign by hand.
+ */
+export function signRequest(key: HmacKey, parts: SignedParts): Promise<string> {
+  const method = parts.method.toUpperCase();
+
+  return hmacHex(key, `${parts.timestamp}.${method}.${parts.path}.${parts.rawBody}`);
+}
+
+/** Signs, sends and retries Merchant API requests, and turns the envelope into data or an error. */
+export class HttpClient {
+  readonly #config: HttpClientConfig;
+  readonly #key: HmacKey;
+
+  constructor(config: HttpClientConfig) {
+    this.#config = config;
+    this.#key = importHmacKey(config.secretKey);
+  }
+
+  /** Send a request and return `data` of a successful envelope. */
+  async request<T>(request: ApiRequest): Promise<T> {
+    // Serialize once: the signed bytes and the sent bytes must be the same string.
+    const rawBody = request.body === undefined ? "" : JSON.stringify(request.body);
+    const url = this.#url(request);
+
+    for (let attempt = 0; ; attempt += 1) {
+      const outcome = await this.#send(request.method, url, rawBody);
+      const retriesLeft = request.retryable && attempt < this.#config.maxRetries;
+
+      if (outcome.kind === "data") return outcome.data as T;
+
+      const delayMs = retriesLeft ? retryDelayMs(outcome, attempt) : null;
+      if (delayMs === null) throw outcome.error;
+
+      await sleep(delayMs);
+    }
+  }
+
+  #url(request: ApiRequest): URL {
+    const base = this.#config.baseUrl.replace(/\/+$/, "");
+    const url = new URL(base + request.path);
+
+    if (request.query) {
+      url.search = new URLSearchParams(request.query).toString();
+    }
+
+    return url;
+  }
+
+  async #send(method: string, url: URL, rawBody: string): Promise<Outcome> {
+    // A new timestamp per attempt: a retry signs again instead of replaying an old signature.
+    const timestamp = Math.floor(Date.now() / 1000);
+    const signature = await signRequest(this.#key, {
+      timestamp,
+      method,
+      path: url.pathname + url.search,
+      rawBody,
+    });
+
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      "User-Agent": `ohnpay-node/${VERSION}`,
+      "X-Api-Key": this.#config.apiKey,
+      "X-Timestamp": String(timestamp),
+      "X-Signature": signature,
+    };
+    if (rawBody !== "") {
+      headers["Content-Type"] = "application/json";
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.#config.timeoutMs);
+
+    try {
+      const response = await this.#config.fetch(url, {
+        method,
+        headers,
+        body: rawBody === "" ? null : rawBody,
+        signal: controller.signal,
+        // Never follow a redirect with signed headers; a 3xx becomes an error. ("error" is not supported on Workers.)
+        redirect: "manual",
+      });
+      const text = await response.text();
+
+      return parseResponse(response, text);
+    } catch (cause) {
+      const timedOut = controller.signal.aborted;
+      const message = timedOut
+        ? `Ohnpay did not answer ${method} ${url.pathname} within ${this.#config.timeoutMs} ms`
+        : `Could not reach Ohnpay for ${method} ${url.pathname}`;
+
+      return {
+        kind: "error",
+        error: new OhnPayConnectionError(message, { cause }),
+        retryAfterSeconds: null,
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+type Outcome =
+  | { kind: "data"; data: unknown }
+  | {
+      kind: "error";
+      error: OhnPayAPIError | OhnPayConnectionError;
+      retryAfterSeconds: number | null;
+    };
+
+function parseResponse(response: Response, text: string): Outcome {
+  const envelope = parseJson(text);
+  const retryAfterSeconds = parseRetryAfter(response.headers.get("retry-after"));
+
+  if (response.ok && isSuccessEnvelope(envelope)) {
+    return {
+      kind: "data",
+      data: envelope.data,
+    };
+  }
+
+  return {
+    kind: "error",
+    error: apiError(response.status, envelope, retryAfterSeconds),
+    retryAfterSeconds,
+  };
+}
+
+/** Build the error class that fits the status; an answer without our envelope (a proxy page) still gets one. */
+function apiError(
+  status: number,
+  envelope: unknown,
+  retryAfterSeconds: number | null,
+): OhnPayAPIError {
+  const error = isErrorEnvelope(envelope) ? envelope.error : null;
+  const fields: ApiErrorFields = {
+    status,
+    code: typeof error?.code === "string" ? error.code : fallbackCode(status),
+    message: typeof error?.message === "string" ? error.message : `Ohnpay answered HTTP ${status}`,
+    requestId: typeof error?.requestId === "string" ? error.requestId : null,
+    details: error?.details ?? null,
+  };
+
+  if (status === 401) return new OhnPayAuthenticationError(fields);
+  if (status === 429) return new OhnPayRateLimitError({ ...fields, retryAfterSeconds });
+
+  return new OhnPayAPIError(fields);
+}
+
+function fallbackCode(status: number): string {
+  if (status === 401) return "INVALID_SIGNATURE";
+  if (status === 404) return "NOT_FOUND";
+  if (status === 429) return "RATE_LIMITED";
+
+  return "INTERNAL_ERROR";
+}
+
+/** How long to wait before the next attempt, or `null` when this failure is not worth retrying. */
+function retryDelayMs(outcome: Extract<Outcome, { kind: "error" }>, attempt: number): number | null {
+  if (!isTransient(outcome.error)) return null;
+
+  if (outcome.retryAfterSeconds !== null) {
+    if (outcome.retryAfterSeconds > MAX_RETRY_AFTER_SECONDS) return null;
+
+    return outcome.retryAfterSeconds * 1000;
+  }
+
+  // Exponential backoff with jitter, so many clients failing together do not retry together.
+  const backoff = BASE_RETRY_DELAY_MS * 2 ** attempt;
+
+  return backoff / 2 + Math.random() * (backoff / 2);
+}
+
+/** Network failures, 5xx and 429 may succeed later; any other answer will not. */
+function isTransient(error: OhnPayAPIError | OhnPayConnectionError): boolean {
+  if (error instanceof OhnPayConnectionError) return true;
+
+  return error.status >= 500 || error.status === 429;
+}
+
+function parseRetryAfter(header: string | null): number | null {
+  if (header === null || !/^\d+$/.test(header.trim())) return null;
+
+  return Number(header.trim());
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function isSuccessEnvelope(value: unknown): value is { success: true; data: unknown } {
+  return isObject(value) && value.success === true && "data" in value;
+}
+
+function isErrorEnvelope(value: unknown): value is { success: false; error: Record<string, unknown> } {
+  return isObject(value) && value.success === false && isObject(value.error);
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}

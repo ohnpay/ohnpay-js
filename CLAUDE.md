@@ -1,0 +1,30 @@
+# ohnpay-sdk
+
+SDKs for Ohnpay, the payment verification service for Thai merchants. Money goes straight to the merchant's own account; Ohnpay only verifies the payment and reports the result, so never call it a payment gateway.
+The spec is `SPEC.md` (in Thai). The Merchant API contract is `docs/04-api.md` in the ohnpay repo (Spec v2). The SDKs wrap that API and never need a new endpoint; when the API and `SPEC.md` disagree, the API wins and `SPEC.md` gets fixed.
+
+## Packages
+
+- `packages/node` — `ohnpay`, the Server SDK: signs Merchant API requests, `orders.*`, `webhooks.verify`. Runs on Node 18+, Bun, Deno and Cloudflare Workers.
+- `packages/js` — `@ohnpay/js`, the browser core (inline, modal, redirect) and the `ohnpay.js` IIFE build. *(M1, not started)*
+- `packages/react`, `packages/vue` — thin wrappers over `@ohnpay/js`. *(M3, not started)*
+- `examples/` — demo shops with a fake backend.
+
+## Rules
+
+- Bun is the tool for this repo: `bun install`, `bun test`, `bun run`, `bunx`. Never npm/pnpm/yarn.
+- Published code must not depend on Bun. Use only Web APIs available on every target: `fetch`, `crypto.subtle`, `TextEncoder`, `AbortSignal`. No `Bun.*`, no `node:*`, no `Buffer`.
+- No runtime dependencies in `ohnpay` or `@ohnpay/js`. `react` and `vue` are peer dependencies of their wrappers.
+- Money is a 2-decimal string (`"1500.00"`) in and out. Never a number, never rounded by the SDK.
+- The Server SDK refuses to run in a browser: the secret key must never reach a client.
+- The browser SDK holds no key, never sets an amount, and is never the source of truth for payment status. Every doc and example says the merchant confirms an Order from its server (`orders.retrieve` or a verified webhook).
+- Response types must accept unknown fields, enum values, error codes and event types: Spec v2 adds them without a new version.
+- Use Ohnpay's names: `ohnpay.com`, `X-Ohnpay-Signature`. Vocabulary follows `GLOSSARY.md` of the ohnpay repo (Order, Transaction ID, Order ID, Live, Sandbox).
+
+## Code style
+
+Same as the ohnpay repo: 2-space indent, one statement per line, a blank line between steps, small named functions instead of dense expressions. Every exported function, class and interface gets a short comment saying what it is and why. Inside a function, comment only the reason, a spec rule or a security concern.
+
+## Commands
+
+- `bun run typecheck`, `bun test`, `bun run build`
