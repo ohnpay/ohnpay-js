@@ -1,10 +1,10 @@
 # ohnpay
 
-Server SDK สำหรับ Ohnpay Merchant API (Node 18+, Bun, Deno, Cloudflare Workers) ไม่มี dependency
+Server SDK สำหรับ Ohnpay Merchant API ใช้ได้กับ Node 18+, Bun, Deno และ Cloudflare Workers และไม่มี dependency
 
-Ohnpay ตรวจการจ่ายเงินที่โอนเข้าบัญชีของร้านโดยตรงและรายงานผล ไม่รับหรือถือเงิน
+Ohnpay ตรวจการชำระเงินที่ลูกค้าโอนเข้าบัญชีของร้านโดยตรง แล้วแจ้งผลให้ร้าน เราไม่ได้รับหรือถือเงินไว้
 
-> **ยืนยัน Order จาก server เท่านั้น** ใช้ `orders.retrieve()` หรือ webhook ที่ผ่าน `webhooks.verify()` แล้ว ห้ามเชื่อสถานะที่มาจาก browser
+> ยืนยัน Order จาก server เท่านั้น ใช้ `orders.retrieve()` หรือ webhook ที่ผ่าน `webhooks.verify()` แล้ว อย่าเชื่อสถานะที่ส่งมาจาก browser
 
 ```ts
 import OhnPay from "ohnpay";
@@ -15,16 +15,16 @@ const ohnpay = new OhnPay({
 });
 
 const order = await ohnpay.orders.create({
-  orderId: "A001", // unique ต่อร้าน ยิงซ้ำด้วย body เดิมได้ Order เดิม
-  amount: "500.00", // string ทศนิยม 2 ตำแหน่งเสมอ
+  orderId: "A001", // ห้ามซ้ำในร้าน ส่งซ้ำด้วย body เดิมจะได้ Order เดิมกลับมา
+  amount: "500.00", // เป็น string ทศนิยม 2 ตำแหน่งเสมอ
   description: "เสื้อยืด 2 ตัว",
   redirectUrl: "https://shop.example/orders/A001",
 });
-// ส่ง order.paymentUrl ให้ลูกค้า หรือให้ @ohnpay/js เปิด
+// ส่ง order.paymentUrl ให้ลูกค้า หรือให้ @ohnpay/js เปิดหน้าชำระเงิน
 
 const current = await ohnpay.orders.retrieve(order.transactionId);
 if (current.status === "PAID" && current.totalAmount === "500.00") {
-  // ยืนยัน order ของร้าน (ทำให้ idempotent)
+  // ยืนยัน order ในระบบของร้าน ทำให้เรียกซ้ำได้โดยไม่ส่งของซ้ำ
 }
 ```
 
@@ -34,15 +34,15 @@ if (current.status === "PAID" && current.totalAmount === "500.00") {
 import { verifyWebhook, OhnPaySignatureError } from "ohnpay";
 
 export async function POST(request: Request) {
-  const rawBody = await request.text(); // body ดิบ ห้าม parse ก่อน
+  const rawBody = await request.text(); // อ่าน body แบบดิบ อย่า parse ก่อน
   try {
     const event = await verifyWebhook(
       rawBody,
       request.headers.get("x-ohnpay-signature"),
-      process.env.OHNPAY_WEBHOOK_SECRET!, // คนละค่ากับ secret key
+      process.env.OHNPAY_WEBHOOK_SECRET!, // เป็นคนละค่ากับ secret key
       { expectedMode: "live" },
     );
-    // dedupe ด้วย event.eventId แล้วยืนยันด้วย orders.retrieve ก่อนส่งของ
+    // กันทำซ้ำด้วย event.eventId แล้วเรียก orders.retrieve อีกครั้งก่อนส่งของ
     return new Response(null, { status: 200 });
   } catch (error) {
     if (error instanceof OhnPaySignatureError) return new Response(null, { status: 400 });
@@ -51,8 +51,8 @@ export async function POST(request: Request) {
 }
 ```
 
-- แต่ละโหมดมี webhook secret ของตัวเอง ถ้า endpoint เดียวรับทั้ง Live และ Sandbox ให้ตรวจด้วย secret ของโหมดนั้นและเช็ค `event.mode`
-- ตอบ `2xx` ภายใน 9 วินาที งานหนักให้ทำต่อหลังตอบ
+- แต่ละโหมดมี webhook secret ของตัวเอง ถ้าใช้ endpoint เดียวรับทั้ง Live และ Sandbox ให้ตรวจด้วย secret ของโหมดนั้นและเช็ค `event.mode` ด้วย
+- ตอบ `2xx` กลับไปภายใน 9 วินาที งานที่ใช้เวลานานให้ทำต่อหลังตอบแล้ว
 
 ## API
 
@@ -68,13 +68,13 @@ export async function POST(request: Request) {
 
 ## Error
 
-| Class | เมื่อไหร่ |
+| Class | เกิดเมื่อ |
 |---|---|
-| `OhnPayInvalidRequestError` | SDK ปฏิเสธก่อนส่ง เช่น ยอดเงินไม่ใช่ string ทศนิยม 2 ตำแหน่ง |
-| `OhnPayAPIError` | API ตอบ error มี `status`, `code`, `requestId`, `details` |
-| `OhnPayAuthenticationError` | `401 INVALID_SIGNATURE`: key ผิด key ผิดโหมด หรือนาฬิกาของเครื่องเพี้ยนเกิน 5 นาที |
-| `OhnPayRateLimitError` | `429` มี `retryAfterSeconds` |
-| `OhnPayConnectionError` | ต่อไม่ได้หรือ timeout |
+| `OhnPayInvalidRequestError` | SDK ปฏิเสธตั้งแต่ก่อนส่ง เช่น ยอดเงินไม่ใช่ string ทศนิยม 2 ตำแหน่ง |
+| `OhnPayAPIError` | API ตอบ error กลับมา มี `status`, `code`, `requestId` และ `details` |
+| `OhnPayAuthenticationError` | ได้ `401 INVALID_SIGNATURE` เพราะ key ผิด ใช้ key ผิดโหมด หรือนาฬิกาของเครื่องคลาดเกิน 5 นาที |
+| `OhnPayRateLimitError` | ได้ `429` ดูว่าต้องรอกี่วินาทีจาก `retryAfterSeconds` |
+| `OhnPayConnectionError` | ต่อ API ไม่ได้หรือรอนานเกินกำหนด |
 | `OhnPaySignatureError` | webhook ไม่ผ่านการตรวจ |
 
-Retry อัตโนมัติ (`maxRetries` ค่าเริ่มต้น 2) เฉพาะ network error, 5xx และ 429 และเฉพาะ `GET` กับ `orders.create` ทุกครั้งที่ retry จะลงชื่อใหม่
+SDK ลองใหม่ให้เอง (`maxRetries` ค่าเริ่มต้นคือ 2) เฉพาะตอนเครือข่ายมีปัญหา ได้ 5xx หรือได้ 429 และลองใหม่เฉพาะ `GET` กับ `orders.create` เท่านั้น ทุกครั้งที่ลองใหม่ SDK จะลงชื่อ request ใหม่
