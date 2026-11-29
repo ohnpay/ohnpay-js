@@ -94,7 +94,8 @@ import { loadOhnPay } from '@ohnpay/js';
 const ohnpay = await loadOhnPay({ locale: 'th' }); // ใส่ <script> ให้และรอโหลดเสร็จ
 ```
 - `@ohnpay/js` บน npm มีทั้ง **loader** (`loadOhnPay`) และ type definitions
-- *ต้องตัดสินใจ:* npm package bundle core มาในตัวด้วย หรือเป็นแค่ loader แบบ Stripe ดู §12-Q1
+- npm package เป็น **loader** แบบ Stripe (ตัดสิน 2026-11-29 เดิม Q1): `loadOhnPay()` ใส่ `<script>` ของ `js.ohnpay.com/v1/ohnpay.js` แล้วคืน instance ตัว core มีที่เดียวคือไฟล์บน CDN จึงแก้บั๊ก security ได้โดยร้านไม่ต้องอัปเดต และร้านที่ไม่มี bundler ใช้ `<script>` ตรง ๆ ได้แบบเดียวกัน
+- ความผิดพลาดตอนเรียก `checkout()` (`invalid_payment_url`, `invalid_options`, `container_not_found`) **throw ทันที** เป็น `Error` ที่มี `code` เพราะเป็นบั๊กของโค้ดร้าน ไม่ใช่เหตุการณ์ระหว่างจ่าย error ที่เกิดหลังสร้าง iframe แล้วส่งทาง `onError`
 - **การ import ต้องไม่แตะ `window` / `document`** (SSR-safe) จะแตะได้เฉพาะตอนเรียก `loadOhnPay()` หรือ `checkout()`
 
 ### 4.2 Public API
@@ -235,8 +236,10 @@ interface OhnPayMessage<T extends string = string, D = unknown> {
 - ตอนโหลด server อ่าน Allowed origins ของร้านเจ้าของ Order แล้ว
   - `parent` อยู่ในรายการ → `Content-Security-Policy: frame-ancestors <parent เท่านั้น>` และไม่ส่ง `X-Frame-Options`
   - ไม่อยู่ → หน้า `origin_not_allowed` (ดู §12-Q4)
+- กด `Esc` ขณะ focus อยู่ใน iframe จะไม่ถึงหน้าของร้าน frame จึงต้องฟัง `keydown` เองแล้วส่ง `close` (SDK ไม่สนใจ `close` ในโหมด inline frame จึงส่งได้เสมอ)
+- มุมขวาบนของหน้า embed ต้องเว้นที่ราว 48×48 px ไว้ให้ปุ่มปิดของ modal ที่ SDK วางทับ
 - สถานะอยู่ที่ Order บน server: ลูกค้าสลับไปแอปธนาคารแล้วแท็บ reload ก็กลับมาเห็นสถานะเดิม
-- ส่ง `resize` ทุกครั้งที่ความสูงเนื้อหาเปลี่ยน (ใช้ `ResizeObserver`)
+- ส่ง `resize` ทุกครั้งที่ความสูงเนื้อหาเปลี่ยน (ใช้ `ResizeObserver` บน `body`) วัดความสูงของเนื้อหา เช่น `document.body.offsetHeight` ห้ามใช้ `document.documentElement.scrollHeight` เพราะไม่น้อยกว่าความสูงของ iframe ทำให้ frame ไม่หดลงเลย
 - pay-web ต้องได้แค่สิทธิ์ `SELECT` บนตาราง Allowed origins (`packages/db/roles/pay-web.sql`) ไม่ต้องได้สิทธิ์สร้าง Order
 
 ### 6.3 Session ใน iframe
@@ -420,7 +423,6 @@ ohnpay-sdk/
 
 | # | คำถาม | ข้อเสนอ |
 |---|---|---|
-| Q1 | npm `@ohnpay/js` bundle core มาในตัว หรือเป็นแค่ loader ที่โหลดจาก CDN (แบบ Stripe) | **loader** ข้อดีคือแก้บั๊ก security ได้โดยร้านไม่ต้องอัปเดต แต่ต้องมี CDN ที่เชื่อถือได้ |
 | Q4 | ถ้า host page ไม่อยู่ใน Allowed origins SDK จะรู้ได้ยังไง (browser ไม่แจ้ง error ตอน `frame-ancestors` บล็อก) | หน้า `origin_not_allowed` ของ route `/e/` ไม่มีข้อมูลของ Order เลย จึงให้ฝังได้ทุกที่และส่ง `error { origin_not_allowed }` ด้วย `targetOrigin '*'` ได้ ส่วนกรณี `parent` ที่ส่งมาไม่ตรงกับหน้าจริง ใช้ `frame_load_timeout` |
 | Q6 | React modal เป็น component หรือ hook | ทำทั้งสองแบบ: `<OhnPayCheckout mode="inline">` + `useOhnPayCheckout()` สำหรับ modal |
 | Q7 | Build `.d.ts` ด้วย `tsc` หรือ tsup | ลอง `bun build` + `tsc` ก่อน ถ้ายุ่งค่อยย้ายไป tsup |
@@ -434,6 +436,7 @@ ohnpay-sdk/
 - โดเมน: `api.ohnpay.com`, `checkout.ohnpay.com`, `js.ohnpay.com` (เดิม Q8)
 - อายุ Order คือ `expiresIn` ของ Spec v2 (ค่าเริ่มต้น 900 วินาที สูงสุด 86400) + Grace period 10 นาที ไม่มี session แยก (เดิม Q9)
 - ใช้ Bun (เดิม Q10)
+- `@ohnpay/js` บน npm เป็น loader ที่โหลด core จาก CDN แบบ Stripe (เดิม Q1 ตัดสิน 2026-11-29)
 - v1 มีแค่ทาง "server ของร้านสร้าง Order" เพราะปลอดภัยกว่า ทางหน้าบ้านสร้าง Order เลื่อนไป §13
 
 ---

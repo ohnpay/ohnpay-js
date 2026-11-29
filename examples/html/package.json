@@ -1,0 +1,8 @@
+{
+  "name": "example-html",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --filter @ohnpay/js build && bun server.ts"
+  }
+}

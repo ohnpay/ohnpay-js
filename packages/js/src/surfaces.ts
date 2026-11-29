@@ -1,0 +1,174 @@
+import { INITIAL_FRAME_HEIGHT } from "./constants.ts";
+import type { Locale } from "./types.ts";
+
+/**
+ * Where the checkout iframe lives on the merchant's page. Styles are set through
+ * `element.style` (CSSOM), which a strict `style-src` CSP of the host page still
+ * allows; a `<style>` tag or `style=""` attribute would be blocked.
+ */
+export interface Surface {
+  readonly iframe: HTMLIFrameElement;
+  setHeight(height: number): void;
+  remove(): void;
+}
+
+/**
+ * The iframe of the checkout. No `allow-top-navigation`: the frame cannot move
+ * the merchant's page itself; it asks the SDK with `redirect` (SPEC §5.4).
+ */
+export function createFrame(src: string, locale: Locale): HTMLIFrameElement {
+  const iframe = document.createElement("iframe");
+  iframe.src = src;
+  iframe.title = locale === "th" ? "ชำระเงินด้วย Ohnpay" : "Pay with Ohnpay";
+  iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups");
+  iframe.setAttribute("allow", "clipboard-write");
+  iframe.setAttribute("allowtransparency", "true");
+
+  Object.assign(iframe.style, {
+    display: "block",
+    width: "100%",
+    height: `${INITIAL_FRAME_HEIGHT}px`,
+    border: "0",
+    background: "transparent",
+    colorScheme: "normal",
+  });
+
+  return iframe;
+}
+
+/** Inline: the iframe fills the width of the merchant's container and grows with its content. */
+export function mountInline(container: HTMLElement, iframe: HTMLIFrameElement): Surface {
+  container.appendChild(iframe);
+
+  return {
+    iframe,
+    setHeight(height) {
+      iframe.style.height = `${height}px`;
+    },
+    remove() {
+      iframe.remove();
+    },
+  };
+}
+
+/** Width below which the modal fills the screen. */
+const MOBILE_QUERY = "(max-width: 640px)";
+
+/** Space kept around the dialog on a large screen. */
+const DESKTOP_MARGIN = 32;
+
+/**
+ * Modal: a full-screen overlay with the iframe in the middle and a close button.
+ * Esc and the button call `onClose`. Body scroll is locked while open and
+ * restored, with focus, on remove.
+ */
+export function mountModal(iframe: HTMLIFrameElement, locale: Locale, onClose: () => void): Surface {
+  const previousFocus = document.activeElement as HTMLElement | null;
+  const previousOverflow = document.body.style.overflow;
+  const mobile = window.matchMedia(MOBILE_QUERY);
+  let contentHeight = 0;
+
+  const overlay = document.createElement("div");
+  overlay.setAttribute("data-ohnpay-modal", "");
+  Object.assign(overlay.style, {
+    position: "fixed",
+    inset: "0",
+    zIndex: "2147483647",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    background: "rgba(15, 23, 42, 0.6)",
+  });
+
+  const dialog = document.createElement("div");
+  dialog.setAttribute("role", "dialog");
+  dialog.setAttribute("aria-modal", "true");
+  dialog.setAttribute("aria-label", iframe.title);
+  Object.assign(dialog.style, {
+    position: "relative",
+    boxSizing: "border-box",
+    background: "#fff",
+    overflow: "hidden",
+  });
+
+  const closeButton = createCloseButton(locale);
+  closeButton.addEventListener("click", onClose);
+
+  dialog.append(closeButton, iframe);
+  overlay.append(dialog);
+  document.body.append(overlay);
+  document.body.style.overflow = "hidden";
+
+  function layout(): void {
+    if (mobile.matches) {
+      Object.assign(dialog.style, {
+        width: "100%",
+        height: "100%",
+        maxWidth: "none",
+        borderRadius: "0",
+      });
+      iframe.style.height = "100%";
+      return;
+    }
+
+    // On a large screen the dialog follows the content but never outgrows the viewport; the frame scrolls inside.
+    const height = contentHeight || iframe.offsetHeight;
+    Object.assign(dialog.style, {
+      width: `calc(100% - ${DESKTOP_MARGIN * 2}px)`,
+      height: "auto",
+      maxWidth: "480px",
+      borderRadius: "16px",
+    });
+    iframe.style.height = `${Math.min(height, window.innerHeight - DESKTOP_MARGIN * 2)}px`;
+  }
+
+  function onKeyDown(event: KeyboardEvent): void {
+    if (event.key === "Escape") onClose();
+  }
+
+  layout();
+  mobile.addEventListener("change", layout);
+  window.addEventListener("resize", layout);
+  document.addEventListener("keydown", onKeyDown);
+  iframe.focus();
+
+  return {
+    iframe,
+    setHeight(height) {
+      contentHeight = height;
+      layout();
+    },
+    remove() {
+      mobile.removeEventListener("change", layout);
+      window.removeEventListener("resize", layout);
+      document.removeEventListener("keydown", onKeyDown);
+      overlay.remove();
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus?.();
+    },
+  };
+}
+
+function createCloseButton(locale: Locale): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "×";
+  button.setAttribute("aria-label", locale === "th" ? "ปิด" : "Close");
+
+  Object.assign(button.style, {
+    position: "absolute",
+    top: "8px",
+    right: "8px",
+    zIndex: "1",
+    width: "36px",
+    height: "36px",
+    border: "0",
+    borderRadius: "18px",
+    background: "rgba(15, 23, 42, 0.08)",
+    color: "#0f172a",
+    font: "24px/36px system-ui, sans-serif",
+    cursor: "pointer",
+  });
+
+  return button;
+}

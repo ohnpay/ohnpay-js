@@ -1,0 +1,28 @@
+{
+  "name": "@ohnpay/js",
+  "version": "0.1.0",
+  "description": "Ohnpay checkout in the browser: inline, modal or redirect. Loads the core from js.ohnpay.com.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "scripts": {
+    "build": "rm -rf dist && bun build src/index.ts --outfile dist/index.js --format esm --target browser && bun build src/index.ts --outfile dist/index.cjs --format cjs --target browser && bun build src/standalone.ts --outfile dist/ohnpay.js --format iife --target browser --minify && tsc -p tsconfig.build.json && bun scripts/check-size.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^20.0.0"
+  }
+}

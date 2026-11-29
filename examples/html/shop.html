@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Example Shop</title>
+    <style>
+      body { margin: 0; font-family: system-ui, sans-serif; color: #0f172a; background: #f8fafc; }
+      main { max-width: 640px; margin: 0 auto; padding: 24px 16px; }
+      .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      button { padding: 10px 16px; border: 0; border-radius: 8px; background: #0f172a; color: #fff; font: inherit; cursor: pointer; }
+      button.secondary { background: #e2e8f0; color: #0f172a; }
+      #pay { margin-top: 16px; background: #fff; border-radius: 12px; overflow: hidden; }
+      #confirmed { margin-top: 16px; font-weight: 600; }
+      pre { margin-top: 16px; padding: 12px; background: #0f172a; color: #e2e8f0; border-radius: 8px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 80px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Example Shop</h1>
+      <p>เสื้อยืด 2 ตัว · 500.00 บาท</p>
+      <div class="actions">
+        <button id="inline">จ่ายในหน้านี้ (inline)</button>
+        <button id="modal">จ่ายใน modal</button>
+        <button id="redirect" class="secondary">ไปหน้าชำระเงิน (redirect)</button>
+        <button id="destroy" class="secondary">destroy()</button>
+      </div>
+      <div id="pay"></div>
+      <div id="confirmed"></div>
+      <pre id="log"></pre>
+    </main>
+
+    <!-- Production: https://js.ohnpay.com/v1/ohnpay.js -->
+    <script src="/ohnpay.js"></script>
+    <script>
+      const ohnpay = OhnPay({
+        locale: "th",
+        devCheckoutOrigins: ["http://localhost:4001"],
+      });
+      let handle = null;
+
+      function log(line) {
+        document.getElementById("log").textContent += line + "\n";
+      }
+
+      // Never trust onStatus: ask our own backend, which asks Ohnpay.
+      async function confirmFromServer(transactionId) {
+        const order = await fetch("/api/orders/" + transactionId).then((response) => response.json());
+        document.getElementById("confirmed").textContent = "Backend ยืนยัน: " + order.orderId + " = " + order.status;
+      }
+
+      async function open(mode) {
+        handle?.destroy();
+        const { paymentUrl } = await fetch("/api/orders", { method: "POST" }).then((response) => response.json());
+        log("paymentUrl " + paymentUrl);
+
+        handle = ohnpay.checkout({
+          paymentUrl,
+          mode,
+          container: "#pay",
+          onReady: () => log("onReady"),
+          onStatus: ({ transactionId, status }) => {
+            log("onStatus " + status);
+            confirmFromServer(transactionId);
+          },
+          onClose: () => log("onClose"),
+          onError: (error) => log("onError " + error.code + ": " + error.message),
+        });
+      }
+
+      document.getElementById("inline").onclick = () => open("inline");
+      document.getElementById("modal").onclick = () => open("modal");
+      document.getElementById("redirect").onclick = () => open("redirect");
+      document.getElementById("destroy").onclick = () => {
+        handle?.destroy();
+        log("destroy() → " + handle?.state);
+      };
+    </script>
+  </body>
+</html>

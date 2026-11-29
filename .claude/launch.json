@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "example-html",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["run", "--cwd", "examples/html", "dev"],
+      "port": 4000
+    }
+  ]
+}
