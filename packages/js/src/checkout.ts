@@ -38,7 +38,7 @@ class FrameCheckout implements CheckoutHandle {
   constructor(config: FrameCheckoutConfig) {
     this.#config = config;
 
-    const iframe = createFrame(embedUrl(config.target, window.location.origin, config.locale), config.locale);
+    const iframe = createFrame(embedUrl(config.target, window.location.origin, config.locale, config.mode), config.locale);
     // Listen before the frame exists in the page, so an early `ready` is never missed.
     window.addEventListener("message", this.#onMessage);
 

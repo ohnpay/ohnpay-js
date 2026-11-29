@@ -45,7 +45,7 @@ describe("inline", () => {
   test("embeds /e/ with this page as parent and a locked-down sandbox", () => {
     const { iframe } = inline();
 
-    expect(iframe.src).toBe(`https://checkout.ohnpay.com/e/${TXN}?parent=${encodeURIComponent(HOST_ORIGIN)}&locale=th`);
+    expect(iframe.src).toBe(`https://checkout.ohnpay.com/e/${TXN}?parent=${encodeURIComponent(HOST_ORIGIN)}&locale=th&mode=inline`);
     expect(iframe.getAttribute("sandbox")).toBe("allow-scripts allow-same-origin allow-forms allow-popups");
     expect(iframe.getAttribute("sandbox")).not.toContain("top-navigation");
   });
@@ -235,6 +235,17 @@ describe("modal", () => {
     expect(overlay()).not.toBeNull();
     expect(document.body.style.overflow).toBe("hidden");
     expect(overlay()!.querySelector("button")!.getAttribute("aria-label")).toBe("Close");
+  });
+
+  test("keeps one size whatever the frame reports, so steps never make it jump", () => {
+    const { iframe } = modal();
+    const before = iframe.style.height;
+
+    postFromFrame(iframe, message("resize", { height: 300 }));
+    postFromFrame(iframe, message("resize", { height: 1400 }));
+
+    expect(iframe.src).toContain("mode=modal");
+    expect(iframe.style.height).toBe(before);
   });
 
   test("Esc closes it, calls onClose and restores scroll", () => {

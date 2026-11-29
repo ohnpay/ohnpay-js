@@ -57,7 +57,14 @@ const MOBILE_QUERY = "(max-width: 640px)";
 /** Space kept around the dialog on a large screen. */
 const DESKTOP_MARGIN = 32;
 
-/** Tallest the modal grows on a large screen, as a share of the viewport; the frame scrolls inside beyond it. */
+/**
+ * Size of the modal on a large screen: 720px tall, never more than 90% of the
+ * viewport. It stays the same between the steps of the checkout, so the window
+ * never jumps; the page inside keeps its header and footer fixed and scrolls
+ * its middle.
+ */
+const MODAL_HEIGHT = 720;
+
 const MAX_MODAL_HEIGHT_SHARE = 0.9;
 
 /**
@@ -69,7 +76,6 @@ export function mountModal(iframe: HTMLIFrameElement, locale: Locale, onClose: (
   const previousFocus = document.activeElement as HTMLElement | null;
   const previousOverflow = document.body.style.overflow;
   const mobile = window.matchMedia(MOBILE_QUERY);
-  let contentHeight = 0;
 
   const overlay = document.createElement("div");
   overlay.setAttribute("data-ohnpay-modal", "");
@@ -114,15 +120,13 @@ export function mountModal(iframe: HTMLIFrameElement, locale: Locale, onClose: (
       return;
     }
 
-    // On a large screen the dialog follows the content but never outgrows the viewport; the frame scrolls inside.
-    const height = contentHeight || iframe.offsetHeight;
     Object.assign(dialog.style, {
       width: `calc(100% - ${DESKTOP_MARGIN * 2}px)`,
       height: "auto",
       maxWidth: "480px",
       borderRadius: "16px",
     });
-    iframe.style.height = `${Math.min(height, Math.floor(window.innerHeight * MAX_MODAL_HEIGHT_SHARE))}px`;
+    iframe.style.height = `${Math.min(MODAL_HEIGHT, Math.floor(window.innerHeight * MAX_MODAL_HEIGHT_SHARE))}px`;
   }
 
   function onKeyDown(event: KeyboardEvent): void {
@@ -137,10 +141,8 @@ export function mountModal(iframe: HTMLIFrameElement, locale: Locale, onClose: (
 
   return {
     iframe,
-    setHeight(height) {
-      contentHeight = height;
-      layout();
-    },
+    // A modal keeps one size across the checkout's steps; the page scrolls inside it.
+    setHeight() {},
     remove() {
       mobile.removeEventListener("change", layout);
       window.removeEventListener("resize", layout);

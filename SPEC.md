@@ -144,14 +144,14 @@ interface OhnPayError {
 
 `checkout()` ตรวจ `paymentUrl` ก่อนสร้าง iframe:
 - ต้อง parse ได้ เป็น `https:` และ origin อยู่ในรายการ checkout ของ OhnPay ที่ฝังไว้ใน SDK (`checkout.ohnpay.com`, `sandbox-checkout.ohnpay.com`, `staging-checkout.ohnpay.com`, `staging-sandbox-checkout.ohnpay.com`) หรือใน `devCheckoutOrigins`
-- path ต้องเป็น `/p/{transactionId}` SDK แปลงเป็น `/e/{transactionId}?parent={location.origin}&locale=…`
+- path ต้องเป็น `/p/{transactionId}` SDK แปลงเป็น `/e/{transactionId}?parent={location.origin}&locale=…&mode=inline|modal`
 - `checkoutOrigin` ของ handle = origin ของ `paymentUrl` ใช้ตรวจ message และ redirect ทุกครั้ง
 
 ### 4.3 พฤติกรรมแต่ละโหมด
 | | inline | modal | redirect |
 |---|---|---|---|
 | UI | iframe ใน `container` กว้าง 100% | overlay เต็มจอ + iframe ตรงกลาง มีปุ่มปิด | `location.assign(paymentUrl)` |
-| ความสูง | ปรับตาม `resize` | ปรับตาม `resize` แต่ไม่เกิน viewport (ให้ scroll ใน iframe ได้) | – |
+| ความสูง | ปรับตาม `resize` | คงที่ 480×720px ไม่เกิน 90% ของจอ ไม่เปลี่ยนตาม `resize` หน้าข้างในล็อกส่วนหัวกับส่วนท้ายแล้วเลื่อนแค่ตรงกลาง | – |
 | ปิดได้โดย | `destroy()` | ปุ่มปิด, `Esc`, `destroy()` → เรียก `onClose` | – |
 | callbacks | ครบ | ครบ | ไม่มี (หน้าเปลี่ยนไปแล้ว) |
 | มือถือ | – | เต็มจอ, ล็อก scroll ของ body ไว้ แล้วคืนค่าเดิมตอนปิด | – |
@@ -230,7 +230,7 @@ interface OhnPayMessage<T extends string = string, D = unknown> {
 - Staging: `staging-checkout.ohnpay.com`, `staging-sandbox-checkout.ohnpay.com` (ใช้แล้วตั้งแต่ 2026-11-29) และ `staging-buy`, `staging-sandbox-buy`
 
 ### 6.2 Route embed
-- URL: `https://checkout.ohnpay.com/e/{transactionId}?parent={hostOrigin}&locale=th`
+- URL: `https://checkout.ohnpay.com/e/{transactionId}?parent={hostOrigin}&locale=th&mode=modal` (`mode` ไม่มี = `inline`)
 - แยกจาก `/p/` เพื่อให้หน้าเต็มยังมีกฎเข้มเหมือนเดิม (CSP, `X-Frame-Options`)
 - ไม่มี header/footer, พื้นหลังโปร่งใส, ห้ามเปลี่ยนหน้าเอง ต้องส่ง `redirect` ให้ SDK
 - ตอนโหลด server อ่าน Allowed origins ของร้านเจ้าของ Order แล้ว

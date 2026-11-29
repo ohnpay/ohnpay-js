@@ -47,13 +47,20 @@ export function parsePaymentUrl(paymentUrl: unknown, allowedOrigins: readonly st
 }
 
 /**
- * The embed route of the Order: `/e/{transactionId}?parent=…&locale=…`.
- * The server checks `parent` against the store's Allowed origins.
+ * The embed route of the Order: `/e/{transactionId}?parent=…&locale=…&mode=…`.
+ * The server checks `parent` against the store's Allowed origins; `mode` tells
+ * the page whether it fills a fixed-size modal or grows inline.
  */
-export function embedUrl(target: PaymentTarget, parentOrigin: string, locale: Locale): string {
+export function embedUrl(
+  target: PaymentTarget,
+  parentOrigin: string,
+  locale: Locale,
+  mode: "inline" | "modal",
+): string {
   const url = new URL(`/e/${target.transactionId}`, target.checkoutOrigin);
   url.searchParams.set("parent", parentOrigin);
   url.searchParams.set("locale", locale);
+  url.searchParams.set("mode", mode);
 
   return url.href;
 }
