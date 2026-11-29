@@ -57,6 +57,9 @@ const MOBILE_QUERY = "(max-width: 640px)";
 /** Space kept around the dialog on a large screen. */
 const DESKTOP_MARGIN = 32;
 
+/** Tallest the modal grows on a large screen, as a share of the viewport; the frame scrolls inside beyond it. */
+const MAX_MODAL_HEIGHT_SHARE = 0.9;
+
 /**
  * Modal: a full-screen overlay with the iframe in the middle and a close button.
  * Esc and the button call `onClose`. Body scroll is locked while open and
@@ -119,7 +122,7 @@ export function mountModal(iframe: HTMLIFrameElement, locale: Locale, onClose: (
       maxWidth: "480px",
       borderRadius: "16px",
     });
-    iframe.style.height = `${Math.min(height, window.innerHeight - DESKTOP_MARGIN * 2)}px`;
+    iframe.style.height = `${Math.min(height, Math.floor(window.innerHeight * MAX_MODAL_HEIGHT_SHARE))}px`;
   }
 
   function onKeyDown(event: KeyboardEvent): void {
