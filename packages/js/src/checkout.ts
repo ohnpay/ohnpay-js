@@ -79,6 +79,9 @@ class FrameCheckout implements CheckoutHandle {
   #apply(message: FrameMessage): void {
     switch (message.type) {
       case "ready":
+        // A frame may announce itself twice (a React dev build mounts twice); onReady runs once.
+        if (this.#state === "ready") return;
+
         clearTimeout(this.#readyTimer);
         this.#state = "ready";
         this.#config.callbacks.onReady?.();
@@ -113,7 +116,8 @@ class FrameCheckout implements CheckoutHandle {
   }
 
   #applyStatus(status: OrderStatus): void {
-    if (this.#finished) return;
+    // onStatus means "changed": the same status again, or anything after a final one, is not news.
+    if (this.#finished || status === this.#lastStatus) return;
 
     this.#lastStatus = status;
     this.#finished = FINAL_STATUSES.includes(status);

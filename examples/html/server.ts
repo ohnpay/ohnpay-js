@@ -11,6 +11,7 @@
  * browser's `onStatus`. Open http://127.0.0.1:4000 to see a site that is not in
  * the Allowed origins.
  */
+import OhnPay from "ohnpay";
 import reactPage from "./react.html";
 import vuePage from "./vue.html";
 
@@ -29,6 +30,19 @@ interface MockOrder {
 }
 
 const orders = new Map<string, MockOrder>();
+
+/**
+ * With OHNPAY_API_KEY and OHNPAY_SECRET_KEY set (and OHNPAY_BASE_URL for a
+ * local merchant-api), the shop creates and reads real Orders through the
+ * Server SDK instead of the mock, and the SDK opens the real pay-web.
+ */
+const realApi = process.env.OHNPAY_API_KEY
+  ? new OhnPay({
+      apiKey: process.env.OHNPAY_API_KEY,
+      secretKey: process.env.OHNPAY_SECRET_KEY ?? "",
+      ...(process.env.OHNPAY_BASE_URL ? { baseUrl: process.env.OHNPAY_BASE_URL } : {}),
+    })
+  : null;
 
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
@@ -57,7 +71,17 @@ Bun.serve({
 
     // The shop's backend. In production this calls POST /v1/orders with the Server SDK.
     "/api/orders": {
-      POST: () => {
+      POST: async () => {
+        if (realApi) {
+          const created = await realApi.orders.create({
+            orderId: `SDK-E2E-${Date.now()}`,
+            amount: "500.00",
+            description: "Example Shop: เสื้อยืด 2 ตัว",
+          });
+
+          return Response.json({ transactionId: created.transactionId, paymentUrl: created.paymentUrl });
+        }
+
         const order: MockOrder = {
           transactionId: newTransactionId(),
           orderId: `A${orders.size + 1001}`,
@@ -74,7 +98,11 @@ Bun.serve({
     },
 
     // In production: GET /v1/orders/{transactionId} from the shop's server.
-    "/api/orders/:transactionId": (request) => {
+    "/api/orders/:transactionId": async (request) => {
+      if (realApi) {
+        return Response.json(await realApi.orders.retrieve(request.params.transactionId));
+      }
+
       const order = orders.get(request.params.transactionId);
 
       return order ? Response.json(order) : Response.json({ error: "not found" }, { status: 404 });
@@ -214,4 +242,4 @@ function embedPage(order: MockOrder | undefined, transactionId: string, parent: 
 }
 
 console.log(`Shop:     http://localhost:${SHOP_PORT}  (not allowed: http://127.0.0.1:${SHOP_PORT})`);
-console.log(`Checkout: ${CHECKOUT_ORIGIN}`);
+console.log(`Checkout: ${realApi ? "real pay-web (OHNPAY_API_KEY is set)" : CHECKOUT_ORIGIN}`);

@@ -221,7 +221,7 @@ interface OhnPayMessage<T extends string = string, D = unknown> {
 
 ## 6. Checkout Frame (ฝั่ง pay-web ใน repo ohnpay) — สิ่งที่ SDK ต้องพึ่ง
 
-ไม่ใช่โค้ดใน repo นี้ แต่ต้องทำให้ตรง spec นี้ และต้องมี ADR ใน repo ohnpay ก่อนทำ
+ไม่ใช่โค้ดใน repo นี้ ทำแล้วใน repo ohnpay ตาม adr/0032 (branch `feat/checkout-embed`) และทดสอบกับ `examples/html` แบบ Order จริงแล้ว (ตั้ง `OHNPAY_API_KEY`, `OHNPAY_SECRET_KEY`, `OHNPAY_BASE_URL` ใน `examples/html/.env`)
 
 ### 6.1 โดเมน
 - ทำแล้วตาม adr/0031 ของ repo ohnpay: pay-web ตัวเดียวมี 2 host ต่อโหมด Order จาก `POST /v1/orders` ได้ `paymentUrl` ที่ `checkout.ohnpay.com` (`PAYMENT_ORIGIN`) และ Payment Link ที่ร้านสร้างใน Merchant portal (รวม Top-up และการซื้อ Plan) อยู่ที่ `buy.ohnpay.com` (`PAYMENT_LINK_ORIGIN`) Sandbox ใช้ `sandbox-checkout` และ `sandbox-buy`
@@ -250,7 +250,7 @@ interface OhnPayMessage<T extends string = string, D = unknown> {
 
 ### 6.4 Allowed origins (Merchant portal)
 - หน้าตั้งค่าบอกชัดว่า **"ต้องระบุเว็บไซต์ก่อน หน้าชำระเงินจึงจะแสดงในเว็บของคุณได้"**
-- origin เต็ม (scheme + host + port) ไม่มี path ไม่มี wildcard · Live ต้อง `https` · `http://localhost:*` ใส่ได้เฉพาะ Sandbox · ห้ามโดเมนของ OhnPay · ไม่เกินประมาณ 10 รายการต่อร้าน
+- origin เต็ม (scheme + host + port) ไม่มี path ไม่มี wildcard · Live ต้อง `https` · `http://localhost:*` และ `http://127.0.0.1:*` ใส่ได้เฉพาะ Sandbox · ห้ามโดเมนของ OhnPay · ไม่เกิน 10 รายการต่อร้านต่อโหมด
 - แยกค่าตามโหมด (ฐาน Live / Sandbox) แก้บน Live ต้องมี Step-up และลง audit log
 - logic อยู่ใน `packages/core` และเพิ่ม grant ใน `packages/db/roles/merchant-portal.sql`
 

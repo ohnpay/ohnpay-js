@@ -14,6 +14,7 @@
       "dependencies": {
         "@ohnpay/react": "workspace:*",
         "@ohnpay/vue": "workspace:*",
+        "ohnpay": "workspace:*",
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
         "vue": "^3.5.0",

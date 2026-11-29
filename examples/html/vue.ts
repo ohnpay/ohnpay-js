@@ -4,7 +4,7 @@ import { OhnPayCheckout, useOhnPayCheckout, type StatusEvent } from "@ohnpay/vue
 
 // Development only: the mock checkout and a local build of the core.
 const DEV = {
-  devCheckoutOrigins: ["http://localhost:4001"],
+  devCheckoutOrigins: ["http://localhost:4001", "http://localhost:3001"],
   scriptUrl: "/ohnpay.js",
 };
 

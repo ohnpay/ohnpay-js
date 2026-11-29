@@ -104,6 +104,18 @@ describe("inline", () => {
     expect(onStatus).toHaveBeenCalledTimes(1);
   });
 
+  test("a repeated ready or unchanged status is not reported again", () => {
+    const { iframe, onReady, onStatus } = inline();
+
+    postFromFrame(iframe, message("ready"));
+    postFromFrame(iframe, message("status", { status: "PENDING" }));
+    postFromFrame(iframe, message("ready"));
+    postFromFrame(iframe, message("status", { status: "PENDING" }));
+
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(onStatus).toHaveBeenCalledTimes(1);
+  });
+
   test("REVIEW is not final", () => {
     const { iframe, onStatus } = inline();
 
