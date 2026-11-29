@@ -35,7 +35,7 @@
       "name": "@ohnpay/react",
       "version": "0.1.0",
       "dependencies": {
-        "@ohnpay/js": "workspace:*",
+        "@ohnpay/js": "workspace:^",
       },
       "devDependencies": {
         "@types/react": "^19.0.0",
@@ -51,7 +51,7 @@
       "name": "@ohnpay/vue",
       "version": "0.1.0",
       "dependencies": {
-        "@ohnpay/js": "workspace:*",
+        "@ohnpay/js": "workspace:^",
       },
       "devDependencies": {
         "vue": "^3.5.0",

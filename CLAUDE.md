@@ -8,6 +8,7 @@ The spec is `SPEC.md` (in Thai). The Merchant API contract is `docs/04-api.md` i
 - `packages/node` — `ohnpay`, the Server SDK: signs Merchant API requests, `orders.*`, `webhooks.verify`. Runs on Node 18+, Bun, Deno and Cloudflare Workers.
 - `packages/js` — `@ohnpay/js`. Two builds from one source: `dist/ohnpay.js` (IIFE, the core: inline, modal, redirect) served at `js.ohnpay.com/v1/`, and the npm package, which is only the loader `loadOhnPay()` plus types, like Stripe.js. Keep core code out of `src/index.ts`. `ohnpay.js` must stay under 5 KB min+gzip (`scripts/check-size.ts`).
 - `packages/react`, `packages/vue` — thin wrappers over `@ohnpay/js` (`<OhnPayCheckout>` and `useOhnPayCheckout()`), built on its `mountCheckout()`. Builds keep `react`/`vue` and `@ohnpay/js` external; each stays under 1 KB min+gzip. The React build starts with `"use client"`.
+- `cdn/` — the Worker that serves `js.ohnpay.com` (production) and `staging-js.ohnpay.com` (staging) from static assets. `scripts/build-cdn.ts <staging|production>` writes `cdn/public`. Only the staging build trusts the Staging checkout hosts (`OHNPAY_STAGING_BUILD`); the script fails if the production build does.
 - `examples/html` — a fake shop (`localhost:4000`, plus `/react` and `/vue`) and a mock checkout frame (`localhost:4001`) speaking the SPEC §5 protocol: `bun run --cwd examples/html dev`. `127.0.0.1:4000` is a site outside the Allowed origins.
 
 ## Rules
@@ -30,3 +31,6 @@ Same as the ohnpay repo: 2-space indent, one statement per line, a blank line be
 ## Commands
 
 - `bun run typecheck`, `bun test`, `bun run build`
+- `bun scripts/version.ts check|set <version>`: one version for every package and VERSION constant
+- `bun scripts/build-cdn.ts <staging|production>`, `bun scripts/publish-npm.ts --dry-run`
+- Releases: `docs/11-sdk-release.md` in the ohnpay repo (internal; this repo may be public, so release and infra setup stays out of it). CI is `.github/workflows/`: `ci.yml` on every push, `deploy-cdn-staging.yml` on `main`, `release.yml` on a `v*` tag.

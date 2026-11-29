@@ -50,6 +50,29 @@ const realApi = process.env.OHNPAY_API_KEY
     })
   : null;
 
+/**
+ * The core this shop serves at /ohnpay.js. Against Ohnpay's Staging the shop
+ * needs the staging core, the only build that trusts the Staging checkout
+ * hosts; everywhere else it serves the package build, as js.ohnpay.com would.
+ */
+const coreScript = process.env.OHNPAY_BASE_URL?.includes("staging")
+  ? await buildStagingCore()
+  : Bun.file(new URL("../../packages/js/dist/ohnpay.js", import.meta.url));
+
+async function buildStagingCore(): Promise<string> {
+  const result = await Bun.build({
+    entrypoints: [new URL("../../packages/js/src/standalone.ts", import.meta.url).pathname],
+    target: "browser",
+    format: "iife",
+    define: { OHNPAY_STAGING_BUILD: "true" },
+  });
+  if (!result.success) {
+    throw new AggregateError(result.logs, "staging core build failed");
+  }
+
+  return result.outputs[0]!.text();
+}
+
 /** Only for the mock checkout, which signs its webhooks with it. A real secret comes from the Merchant portal. */
 const MOCK_WEBHOOK_SECRET = "whsec_mock_example_only";
 
@@ -86,7 +109,7 @@ Bun.serve({
     "/react": reactPage,
     "/vue": vuePage,
 
-    "/ohnpay.js": () => new Response(Bun.file(new URL("../../packages/js/dist/ohnpay.js", import.meta.url))),
+    "/ohnpay.js": () => new Response(coreScript, { headers: { "Content-Type": "text/javascript; charset=utf-8" } }),
 
     // The shop's backend. In production this calls POST /v1/orders with the Server SDK.
     "/api/orders": {

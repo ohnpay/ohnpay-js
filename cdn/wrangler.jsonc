@@ -1,0 +1,36 @@
+// js.ohnpay.com: serves the core of @ohnpay/js from Workers static assets.
+// Build the files first, then deploy the same environment:
+//   bun scripts/build-cdn.ts <staging|production>
+//   bunx wrangler@4.169.0 deploy --config cdn/wrangler.jsonc --env <staging|production>
+// Every real deploy names its environment. The top level is for `wrangler dev`
+// only and has no domain, so a deploy that forgets `--env` touches nothing real.
+{
+  "name": "ohnpay-js-dev",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "none"
+  },
+  "env": {
+    "staging": {
+      "name": "ohnpay-js-staging",
+      "routes": [
+        {
+          "pattern": "staging-js.ohnpay.com",
+          "custom_domain": true
+        }
+      ]
+    },
+    "production": {
+      "name": "ohnpay-js-prod",
+      "routes": [
+        {
+          "pattern": "js.ohnpay.com",
+          "custom_domain": true
+        }
+      ]
+    }
+  }
+}

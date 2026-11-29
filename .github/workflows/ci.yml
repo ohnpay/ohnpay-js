@@ -1,0 +1,36 @@
+# Every push and pull request: the same checks a release runs, without publishing.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/version.ts check
+      - run: bun run typecheck
+      - run: bun test
+      # Each package build also checks its size budget.
+      - run: bun run build
+      - run: bun scripts/build-cdn.ts staging
+      - run: bun scripts/build-cdn.ts production
+      - run: bun scripts/publish-npm.ts --dry-run

@@ -1,0 +1,37 @@
+# staging-js.ohnpay.com follows main, so Ohnpay's Staging always runs the newest core.
+name: Deploy staging-js.ohnpay.com
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - packages/js/src/**
+      - cdn/**
+      - scripts/build-cdn.ts
+      - .github/workflows/deploy-cdn-staging.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cdn-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - run: bun install --frozen-lockfile
+      - run: bun test packages/js
+      - run: bun scripts/build-cdn.ts staging
+      - run: bunx wrangler@4.169.0 deploy --config cdn/wrangler.jsonc --env staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -1,0 +1,9 @@
+# Headers of js.ohnpay.com (Workers static assets).
+# /v1/ohnpay.js keeps one URL for every v1 release, so it is cached for five
+# minutes only: a security fix reaches every merchant within minutes.
+/v1/*
+  Cache-Control: public, max-age=300, stale-while-revalidate=60
+  Access-Control-Allow-Origin: *
+  Cross-Origin-Resource-Policy: cross-origin
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
