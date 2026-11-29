@@ -44,9 +44,16 @@
       }
 
       // Never trust onStatus: ask our own backend, which asks Ohnpay.
-      async function confirmFromServer(transactionId) {
+      // Only the webhook ships the Order, and it may land a moment after PAID: ask again until it has.
+      async function confirmFromServer(transactionId, triesLeft = 10) {
         const order = await fetch("/api/orders/" + transactionId).then((response) => response.json());
-        document.getElementById("confirmed").textContent = "Backend ยืนยัน: " + order.orderId + " = " + order.status;
+        const waiting = order.status === "PAID" && !order.shippedAt;
+        const shippedText = order.shippedAt ? " · ส่งของแล้ว (จาก webhook)" : waiting ? " · รอ webhook" : "";
+        document.getElementById("confirmed").textContent = "Backend ยืนยัน: " + order.orderId + " = " + order.status + shippedText;
+
+        if (waiting && triesLeft > 0) {
+          setTimeout(() => confirmFromServer(transactionId, triesLeft - 1), 1000);
+        }
       }
 
       async function open(mode) {
