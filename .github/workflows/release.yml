@@ -58,6 +58,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+  # Publishes through npm Trusted Publishing: no npm token. Each package on
+  # npmjs.com trusts this repository, release.yml and the npm environment, and
+  # npm trades the job's OIDC token (id-token: write) for a one-time publish token.
   npm:
     needs: cdn
     runs-on: ubuntu-latest
@@ -74,11 +77,12 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+      # Trusted Publishing needs npm 11.5.1 or newer.
+      - run: npm install --global npm@11.6.2
 
       - run: bun install --frozen-lockfile
       - run: bun run build
       - run: bun scripts/publish-npm.ts
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           # npm accepts provenance only from a public repository.
           NPM_CONFIG_PROVENANCE: ${{ !github.event.repository.private }}
