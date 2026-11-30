@@ -1,10 +1,13 @@
 # A tag vX.Y.Z releases that version: js.ohnpay.com first, then npm, because
 # the npm loader fetches the core from js.ohnpay.com.
+# Runs on a pushed tag, or by hand from the Actions tab with a tag picked in
+# "Use workflow from" (the version is read from the tag name).
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,6 +20,14 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
+      # A run by hand from a branch has no version to release; stop before anything deploys.
+      - name: Require a v* tag
+        run: |
+          if [ "$GITHUB_REF_TYPE" != "tag" ] || [ "${GITHUB_REF_NAME#v}" = "$GITHUB_REF_NAME" ]; then
+            echo "::error::Run Release from a v* tag: pick the tag in 'Use workflow from', not a branch (got $GITHUB_REF_TYPE $GITHUB_REF_NAME)."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
