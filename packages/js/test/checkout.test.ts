@@ -248,15 +248,38 @@ describe("modal", () => {
     expect(iframe.style.height).toBe(before);
   });
 
-  test("Esc closes it, calls onClose and restores scroll", () => {
+  test("Esc closes it, calls onClose and restores scroll", async () => {
     const { handle, onClose, overlay } = modal();
 
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(handle.state).toBe("closed");
-    expect(overlay()).toBeNull();
     expect(document.body.style.overflow).toBe("");
+
+    // The overlay stays only for its close animation and lets clicks through meanwhile.
+    expect((overlay() as HTMLElement | null)?.style.pointerEvents ?? "none").toBe("none");
+    await closeAnimation();
+    expect(overlay()).toBeNull();
+  });
+
+  test("skips the animations when the visitor asks for reduced motion", () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      ...matchMedia.call(window, query),
+      matches: query.includes("reduce"),
+      addEventListener() {},
+      removeEventListener() {},
+    })) as typeof window.matchMedia;
+
+    try {
+      const { handle, overlay } = modal();
+      handle.destroy();
+
+      expect(overlay()).toBeNull();
+    } finally {
+      window.matchMedia = matchMedia;
+    }
   });
 
   test("the close button and a close message close it once", () => {
@@ -268,15 +291,21 @@ describe("modal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  test("destroy removes the overlay without calling onClose", () => {
+  test("destroy removes the overlay without calling onClose", async () => {
     const { handle, onClose, overlay } = modal();
 
     handle.destroy();
+    await closeAnimation();
 
     expect(overlay()).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+/** Waits past the modal's close animation (MODAL_ANIMATION_MS in surfaces.ts). */
+function closeAnimation(): Promise<void> {
+  return Bun.sleep(250);
+}
 
 describe("checkout() mistakes throw", () => {
   test("bad paymentUrl", () => {
