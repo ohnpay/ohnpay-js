@@ -1,4 +1,4 @@
-// Build the files served at js.ohnpay.com (production) or staging-js.ohnpay.com
+// Build the files served at js.ohnpay.com (production) or js-uat.ohnpay.com
 // (staging) into cdn/public, ready for `wrangler deploy --env <environment>`.
 //   bun scripts/build-cdn.ts <environment in cdn/environments.ts>
 import { cp, mkdir, rm } from "node:fs/promises";

@@ -143,7 +143,7 @@ interface OhnPayError {
 ```
 
 `checkout()` ตรวจ `paymentUrl` ก่อนสร้าง iframe:
-- ต้อง parse ได้ เป็น `https:` และ origin อยู่ในรายการ checkout ของ OhnPay ที่ฝังไว้ใน SDK (`checkout.ohnpay.com`, `sandbox-checkout.ohnpay.com`, `staging-checkout.ohnpay.com`, `staging-sandbox-checkout.ohnpay.com`) หรือใน `devCheckoutOrigins`
+- ต้อง parse ได้ เป็น `https:` และ origin อยู่ในรายการ checkout ของ OhnPay ที่ฝังไว้ใน SDK (`checkout.ohnpay.com`, `sandbox-checkout.ohnpay.com`, `checkout-uat.ohnpay.com`, `sandbox-checkout-uat.ohnpay.com`) หรือใน `devCheckoutOrigins`
 - path ต้องเป็น `/p/{transactionId}` SDK แปลงเป็น `/e/{transactionId}?parent={location.origin}&locale=…&mode=inline|modal`
 - `checkoutOrigin` ของ handle = origin ของ `paymentUrl` ใช้ตรวจ message และ redirect ทุกครั้ง
 
@@ -227,7 +227,7 @@ interface OhnPayMessage<T extends string = string, D = unknown> {
 - ทำแล้วตาม adr/0031 ของ repo ohnpay: pay-web ตัวเดียวมี 2 host ต่อโหมด Order จาก `POST /v1/orders` ได้ `paymentUrl` ที่ `checkout.ohnpay.com` (`PAYMENT_ORIGIN`) และ Payment Link ที่ร้านสร้างใน Merchant portal (รวม Top-up และการซื้อ Plan) อยู่ที่ `buy.ohnpay.com` (`PAYMENT_LINK_ORIGIN`) Sandbox ใช้ `sandbox-checkout` และ `sandbox-buy`
 - SDK รับเฉพาะ host `checkout` เพราะ v1 เปิดได้แค่ Order ที่ server ของร้านสร้าง (§3) ลิงก์ `buy` ส่งให้ลูกค้าเปิดเองไม่ต้องผ่าน SDK
 - `pay.ohnpay.com` เลิกใช้แล้ว host ของหน้าแชร์ Checkout link หลัง v1 (§13) ยังไม่ได้ตัดสิน และห้ามชนกับ `buy` ซึ่งเป็นของ Payment Link
-- Staging: `staging-checkout.ohnpay.com`, `staging-sandbox-checkout.ohnpay.com` (ใช้แล้วตั้งแต่ 2026-11-29) และ `staging-buy`, `staging-sandbox-buy`
+- Staging: `checkout-uat.ohnpay.com`, `sandbox-checkout-uat.ohnpay.com` (ใช้แล้วตั้งแต่ 2026-11-29) และ `buy-uat`, `sandbox-buy-uat`
 
 ### 6.2 Route embed
 - URL: `https://checkout.ohnpay.com/e/{transactionId}?parent={hostOrigin}&locale=th&mode=modal` (`mode` ไม่มี = `inline`)
@@ -375,7 +375,7 @@ ohnpay-sdk/
 - ใช้ **Bun** workspaces + `bun test`
 - Build JS ใช้ `bun build` ส่วน `.d.ts` ใช้ `tsc --emitDeclarationOnly` *(หรือใช้ tsup ดู §12-Q7)*
 - ทุก package ใช้เวอร์ชันเดียวกันและ publish พร้อมกัน ตั้งด้วย `bun scripts/version.ts set` แล้ว push tag `vX.Y.Z` ไม่ใช้ changesets เพราะไม่มี package ไหนออกเวอร์ชันแยก ขั้นตอนอยู่ใน `docs/11-sdk-release.md` ของ repo ohnpay
-- `ohnpay.js` ขึ้น `js.ohnpay.com/v1/ohnpay.js` (Cloudflare Workers static assets, `cdn/`) ทับไฟล์ใน `v1/` ได้เฉพาะการเปลี่ยนที่ไม่ทำให้ของเดิมพังเท่านั้น Staging ใช้ `staging-js.ohnpay.com` ซึ่งตาม `main` โค้ดของ SDK รู้จักแค่ host ของ Live กับ Sandbox ส่วน host ที่แต่ละ deploy เชื่อเพิ่มกำหนดใน `cdn/environments.ts` ตอน build (Staging เพิ่ม `staging-checkout` กับ `staging-sandbox-checkout` ส่วน Production ไม่เพิ่มอะไร) core บน `js.ohnpay.com` จึงไม่เชื่อ host ของ Staging
+- `ohnpay.js` ขึ้น `js.ohnpay.com/v1/ohnpay.js` (Cloudflare Workers static assets, `cdn/`) ทับไฟล์ใน `v1/` ได้เฉพาะการเปลี่ยนที่ไม่ทำให้ของเดิมพังเท่านั้น Staging ใช้ `js-uat.ohnpay.com` ซึ่งตาม `main` โค้ดของ SDK รู้จักแค่ host ของ Live กับ Sandbox ส่วน host ที่แต่ละ deploy เชื่อเพิ่มกำหนดใน `cdn/environments.ts` ตอน build (Staging เพิ่ม `checkout-uat` กับ `sandbox-checkout-uat` ส่วน Production ไม่เพิ่มอะไร) core บน `js.ohnpay.com` จึงไม่เชื่อ host ของ Staging
 - **Size budget:** `ohnpay.js` min+gzip ไม่เกิน **5 KB** และ `@ohnpay/react` / `vue` (ไม่รวม core) ไม่เกิน **1 KB** ใช้ CI ตรวจขนาด
 - Browser ที่รองรับ: Safari iOS 15+, Chrome Android 100+ และ desktop evergreen
 - ห้ามมี runtime dependency ใน `@ohnpay/js` และ `ohnpay`

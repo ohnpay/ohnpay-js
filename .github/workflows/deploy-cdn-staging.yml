@@ -1,5 +1,5 @@
-# staging-js.ohnpay.com follows main, so Ohnpay's Staging always runs the newest core.
-name: Deploy staging-js.ohnpay.com
+# js-uat.ohnpay.com follows main, so Ohnpay's Staging always runs the newest core.
+name: Deploy js-uat.ohnpay.com
 
 on:
   push:

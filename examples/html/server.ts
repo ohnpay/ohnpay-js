@@ -53,7 +53,7 @@ const realApi = process.env.OHNPAY_API_KEY
 
 /**
  * The core this shop serves at /ohnpay.js. Against Ohnpay's Staging the shop
- * needs the core built as staging-js.ohnpay.com builds it, the only one that
+ * needs the core built as js-uat.ohnpay.com builds it, the only one that
  * trusts the Staging checkout hosts (cdn/environments.ts); everywhere else it
  * serves the package build, as js.ohnpay.com would.
  */
