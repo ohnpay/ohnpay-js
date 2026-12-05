@@ -6,9 +6,9 @@
 export type CdnEnvironment = "staging" | "production";
 
 export const CDN_ENVIRONMENTS: Record<CdnEnvironment, { extraCheckoutOrigins: readonly string[] }> = {
-  // staging-js.ohnpay.com: Ohnpay's own Staging, for testing before a release.
+  // js-uat.ohnpay.com: Ohnpay's own Staging, for testing before a release.
   staging: {
-    extraCheckoutOrigins: ["https://staging-checkout.ohnpay.com", "https://staging-sandbox-checkout.ohnpay.com"],
+    extraCheckoutOrigins: ["https://checkout-uat.ohnpay.com", "https://sandbox-checkout-uat.ohnpay.com"],
   },
   // js.ohnpay.com: what merchants load. It must never trust a host outside Live and Sandbox.
   production: {
