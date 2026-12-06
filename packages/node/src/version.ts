@@ -1,2 +1,2 @@
 /** Version sent in `User-Agent`. Keep it equal to `version` in package.json. */
-export const VERSION = "0.1.0-rc.1";
+export const VERSION = "0.1.0-rc.2";
