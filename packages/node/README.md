@@ -1,62 +1,72 @@
 # ohnpay
 
-Server SDK สำหรับ Ohnpay Merchant API ใช้ได้กับ Node 18+, Bun, Deno และ Cloudflare Workers และไม่มี dependency
+Server SDK for the Ohnpay Merchant API. Runs on Node 18+, Bun, Deno and Cloudflare Workers, with zero dependencies.
 
-Ohnpay ตรวจการชำระเงินที่ลูกค้าโอนเข้าบัญชีของร้านโดยตรง แล้วแจ้งผลให้ร้าน เราไม่ได้รับหรือถือเงินไว้
+Ohnpay verifies payments that customers make straight to the merchant's own account and reports the result. It never receives or holds the money.
 
-> ยืนยัน Order จาก server เท่านั้น ใช้ `orders.retrieve()` หรือ webhook ที่ผ่าน `webhooks.verify()` แล้ว อย่าเชื่อสถานะที่ส่งมาจาก browser
+Full documentation: [docs.ohnpay.com](https://docs.ohnpay.com)
+
+> Confirm an Order from your server only: call `orders.retrieve()` or use a webhook that passed `verifyWebhook()`. Never trust a status sent from the browser.
+
+## Install
+
+```bash
+npm install ohnpay
+```
+
+## Usage
 
 ```ts
 import OhnPay from "ohnpay";
 
 const ohnpay = new OhnPay({
-  apiKey: process.env.OHNPAY_API_KEY!, // live_… หรือ test_…
+  apiKey: process.env.OHNPAY_API_KEY!, // live_… or test_…
   secretKey: process.env.OHNPAY_SECRET_KEY!,
 });
 
 const order = await ohnpay.orders.create({
-  orderId: "A001", // ห้ามซ้ำในร้าน ส่งซ้ำด้วย body เดิมจะได้ Order เดิมกลับมา
-  amount: "500.00", // เป็น string ทศนิยม 2 ตำแหน่งเสมอ
-  description: "เสื้อยืด 2 ตัว",
+  orderId: "A001", // Unique per merchant. Resending the same body returns the same Order
+  amount: "500.00", // Always a string with 2 decimals
+  description: "2 T-shirts",
   redirectUrl: "https://shop.example/orders/A001",
-  paymentMethods: ["SLIP", "PROMPTPAY_QR", "CARD"], // ไม่ส่งคือแนบสลิปอย่างเดียว
+  paymentMethods: ["SLIP", "PROMPTPAY_QR", "CARD"], // Leave out for slip upload only
 });
-// ส่ง order.paymentUrl ให้ลูกค้า หรือให้ @ohnpay/js เปิดหน้าชำระเงิน
+// Send order.paymentUrl to the customer, or open it with @ohnpay/js
 
 const current = await ohnpay.orders.retrieve(order.transactionId);
 if (current.status === "PAID" && current.totalAmount === "500.00") {
-  // ยืนยัน order ในระบบของร้าน ทำให้เรียกซ้ำได้โดยไม่ส่งของซ้ำ
+  // Confirm the order in your system. Make this safe to run twice so goods ship only once
 }
 ```
 
-## ช่องทางที่ลูกค้าจ่ายได้
+## Payment options
 
-`paymentMethods` บอกสิ่งที่ลูกค้าทำ ไม่ใช่ผู้ให้บริการ ร้านเลือกในหน้า "ช่องทางรับชำระ" ของ dashboard ว่าผู้ให้บริการไหนรับแต่ละช่องทาง เปลี่ยนผู้ให้บริการได้โดยไม่ต้องแก้โค้ด
+`paymentMethods` names what the customer does, not the provider. In the Dashboard, on the **Payment channels** page, the merchant picks which provider takes each option, so switching providers needs no code change.
 
-| ค่า | ลูกค้าทำอะไร |
+| Value | What the customer does |
 |---|---|
-| `SLIP` | โอนเข้าบัญชีของร้าน แล้วแนบสลิป |
-| `PROMPTPAY_QR` | สแกน QR พร้อมเพย์ ยืนยันอัตโนมัติ ไม่ต้องแนบสลิป |
-| `TRUEMONEY_WALLET` | จ่ายจาก TrueMoney Wallet ยืนยันอัตโนมัติ ต้องส่งคู่กับ `SLIP` |
-| `CARD`, `CARD_INSTALLMENTS`, `E_WALLET`, `MOBILE_BANKING`, `BUY_NOW_PAY_LATER` | จ่ายในหน้าของผู้ให้บริการที่ร้านเชื่อมไว้ ซึ่งเปิดเฉพาะช่องทางที่ Order ขอ |
+| `SLIP` | Transfers to the merchant's account and attaches the slip |
+| `PROMPTPAY_QR` | Scans a PromptPay QR. Confirmed automatically, no slip needed |
+| `TRUEMONEY_WALLET` | Pays from a TrueMoney Wallet. Confirmed automatically. Must be sent with `SLIP` |
+| `CARD`, `CARD_INSTALLMENTS`, `E_WALLET`, `MOBILE_BANKING`, `BUY_NOW_PAY_LATER` | Pays on the page of a provider the merchant connected, which shows only the options the Order asks for |
 
-ช่องทางที่ร้านยังรับไม่ได้จะได้ `OhnPayAPIError` ที่ `code` เป็น `VALIDATION_ERROR` ค่าเดิม `BANK_SLIP`, `BEAM_CHECKOUT`, `FEELFREEPAY_QR` ยังใช้ได้แต่เลิกใช้แล้ว Order ที่จ่ายแล้วมี `payment.payOption` บอกช่องทางที่ลูกค้าจ่ายจริง และ `payment.method` บอกว่าใครยืนยัน
+An option the merchant cannot take yet throws `OhnPayAPIError` with `code` `VALIDATION_ERROR`. The old values `BANK_SLIP`, `BEAM_CHECKOUT` and `FEELFREEPAY_QR` still work but are deprecated. A paid Order has `payment.payOption` (how the customer paid) and `payment.method` (who verified it).
 
-## Webhook
+## Webhooks
 
 ```ts
 import { verifyWebhook, OhnPaySignatureError } from "ohnpay";
 
 export async function POST(request: Request) {
-  const rawBody = await request.text(); // อ่าน body แบบดิบ อย่า parse ก่อน
+  const rawBody = await request.text(); // Read the raw body. Do not parse it first
   try {
     const event = await verifyWebhook(
       rawBody,
       request.headers.get("x-ohnpay-signature"),
-      process.env.OHNPAY_WEBHOOK_SECRET!, // เป็นคนละค่ากับ secret key
+      process.env.OHNPAY_WEBHOOK_SECRET!, // Not the same value as the secret key
       { expectedMode: "live" },
     );
-    // กันทำซ้ำด้วย event.eventId แล้วเรียก orders.retrieve อีกครั้งก่อนส่งของ
+    // Deduplicate by event.eventId, then call orders.retrieve again before shipping
     return new Response(null, { status: 200 });
   } catch (error) {
     if (error instanceof OhnPaySignatureError) return new Response(null, { status: 400 });
@@ -65,8 +75,8 @@ export async function POST(request: Request) {
 }
 ```
 
-- แต่ละโหมดมี webhook secret ของตัวเอง ถ้าใช้ endpoint เดียวรับทั้ง Live และ Sandbox ให้ตรวจด้วย secret ของโหมดนั้นและเช็ค `event.mode` ด้วย
-- ตอบ `2xx` กลับไปภายใน 9 วินาที งานที่ใช้เวลานานให้ทำต่อหลังตอบแล้ว
+- Each mode has its own webhook secret. If one endpoint receives both Live and Sandbox, verify with the secret of that mode and check `event.mode`.
+- Answer `2xx` within 9 seconds. Do slow work after you answer.
 
 ## API
 
@@ -80,15 +90,15 @@ export async function POST(request: Request) {
 | `orders.webhooks.list(transactionId)` | `GET /v1/orders/{transactionId}/webhooks` |
 | `orders.webhooks.resend(transactionId)` | `POST /v1/orders/{transactionId}/webhooks/resend` |
 
-## Error
+## Errors
 
-| Class | เกิดเมื่อ |
+| Class | Thrown when |
 |---|---|
-| `OhnPayInvalidRequestError` | SDK ปฏิเสธตั้งแต่ก่อนส่ง เช่น ยอดเงินไม่ใช่ string ทศนิยม 2 ตำแหน่ง |
-| `OhnPayAPIError` | API ตอบ error กลับมา มี `status`, `code`, `requestId` และ `details` |
-| `OhnPayAuthenticationError` | ได้ `401 INVALID_SIGNATURE` เพราะ key ผิด ใช้ key ผิดโหมด หรือนาฬิกาของเครื่องคลาดเกิน 5 นาที |
-| `OhnPayRateLimitError` | ได้ `429` ดูว่าต้องรอกี่วินาทีจาก `retryAfterSeconds` |
-| `OhnPayConnectionError` | ต่อ API ไม่ได้หรือรอนานเกินกำหนด |
-| `OhnPaySignatureError` | webhook ไม่ผ่านการตรวจ |
+| `OhnPayInvalidRequestError` | The SDK rejects the input before sending, for example an amount that is not a 2-decimal string |
+| `OhnPayAPIError` | The API returned an error. Has `status`, `code`, `requestId` and `details` |
+| `OhnPayAuthenticationError` | `401 INVALID_SIGNATURE`: wrong keys, a key from the other mode, or a clock more than 5 minutes off |
+| `OhnPayRateLimitError` | `429`. `retryAfterSeconds` says how long to wait |
+| `OhnPayConnectionError` | The API cannot be reached or the request timed out |
+| `OhnPaySignatureError` | A webhook failed verification |
 
-SDK ลองใหม่ให้เอง (`maxRetries` ค่าเริ่มต้นคือ 2) เฉพาะตอนเครือข่ายมีปัญหา ได้ 5xx หรือได้ 429 และลองใหม่เฉพาะ `GET` กับ `orders.create` เท่านั้น ทุกครั้งที่ลองใหม่ SDK จะลงชื่อ request ใหม่
+The SDK retries on its own (`maxRetries`, default 2) on network errors, 5xx and 429, and only for `GET` requests and `orders.create`. Every retry is signed again.

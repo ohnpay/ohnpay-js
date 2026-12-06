@@ -1,10 +1,18 @@
 # @ohnpay/vue
 
-หน้าชำระเงินของ Ohnpay สำหรับ Vue 3 ครอบ [`@ohnpay/js`](../js) ซึ่งโหลด SDK จาก `js.ohnpay.com`
+The Ohnpay payment page for Vue 3. Wraps [`@ohnpay/js`](https://github.com/ohnpay/ohnpay-js/tree/main/packages/js), which loads the SDK from `js.ohnpay.com`.
 
-> อย่ายืนยัน Order จาก `@status` ให้ server ของร้านเรียก `GET /v1/orders/{transactionId}` หรือรอ webhook ที่ตรวจลายเซ็นแล้ว
+Full documentation: [docs.ohnpay.com](https://docs.ohnpay.com/sdk/browser)
 
-## แสดงในหน้า (inline)
+> Never confirm an Order from `@status`. Have the merchant's server call `GET /v1/orders/{transactionId}`, or wait for a webhook whose signature you verified.
+
+## Install
+
+```bash
+npm install @ohnpay/vue
+```
+
+## Embed in the page (inline)
 
 ```vue
 <script setup lang="ts">
@@ -23,11 +31,11 @@ defineProps<{ paymentUrl: string }>();
 </template>
 ```
 
-- เปลี่ยน `payment-url`, `mode` หรือ `locale` แล้ว component จะ mount ใหม่
-- ถ้าใช้ `mode="modal"` modal จะเปิดทันทีที่ mount และ component จะไม่ render อะไรออกมาในหน้า
-- ถ้าใช้ Nuxt ให้ห่อด้วย `<ClientOnly>`
+- Changing `payment-url`, `mode` or `locale` remounts the checkout.
+- With `mode="modal"`, the modal opens on mount and the component renders nothing in the page.
+- With Nuxt, wrap it in `<ClientOnly>`.
 
-## เปิด modal จากปุ่ม
+## Open a modal from a button
 
 ```ts
 import { useOhnPayCheckout } from "@ohnpay/vue";
@@ -38,4 +46,4 @@ const checkout = useOhnPayCheckout({
 // checkout.open(paymentUrl), checkout.close(), checkout.isOpen.value, checkout.lastStatus.value
 ```
 
-modal จะปิดเองเมื่อ component ที่เรียกใช้ unmount error ทุกอย่างส่งไปที่ `@error` หรือ `onError` ถ้าไม่ได้ฟังไว้จะเขียนลง `console.error` แทน
+The modal closes when the component that opened it unmounts. Every error goes to `@error` or `onError`. If nothing listens, errors are written to `console.error`.
