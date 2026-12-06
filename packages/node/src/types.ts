@@ -17,8 +17,40 @@ export type OrderStatus = Open<
   "PENDING" | "VERIFYING" | "REVIEW" | "PAID" | "EXPIRED" | "CANCELLED"
 >;
 
-/** How the customer paid, or may pay, for an Order. */
-export type PaymentMethod = Open<"BANK_SLIP" | "BEAM_CHECKOUT">;
+/**
+ * What the customer may do to pay an Order, as `paymentMethods` asks for it.
+ * It names the way of paying, not the provider: the store chooses in its
+ * dashboard which of its providers takes each one, so switching providers
+ * never changes your code.
+ *
+ * - `SLIP`: transfer to the store's account, then attach the slip.
+ * - `PROMPTPAY_QR`: scan a PromptPay QR that is confirmed without a slip.
+ * - `TRUEMONEY_WALLET`: pay from a TrueMoney Wallet, confirmed without a slip. Send it with `SLIP`.
+ * - `CARD`, `CARD_INSTALLMENTS`, `E_WALLET`, `MOBILE_BANKING`, `BUY_NOW_PAY_LATER`: on the
+ *   page of the store's provider, which opens only what the Order asks for.
+ */
+export type PayOption = Open<
+  | "SLIP"
+  | "PROMPTPAY_QR"
+  | "TRUEMONEY_WALLET"
+  | "CARD"
+  | "CARD_INSTALLMENTS"
+  | "E_WALLET"
+  | "MOBILE_BANKING"
+  | "BUY_NOW_PAY_LATER"
+>;
+
+/**
+ * Values `paymentMethods` took before Pay options. Ohnpay still accepts them.
+ *
+ * @deprecated Use a `PayOption`: `BANK_SLIP` is `SLIP` (plus `TRUEMONEY_WALLET` when the
+ * store has it), `FEELFREEPAY_QR` is `PROMPTPAY_QR`, `BEAM_CHECKOUT` is every option the
+ * store takes through Beam.
+ */
+export type LegacyPaymentMethod = "BANK_SLIP" | "BEAM_CHECKOUT" | "FEELFREEPAY_QR";
+
+/** Who verified a payment: `payment.method` of an Order. Use `payment.payOption` for what the customer did. */
+export type PaymentMethod = Open<"BANK_SLIP" | "BEAM_CHECKOUT" | "FEELFREEPAY_QR" | "TRUEMONEY_QR">;
 
 /** Where the Order was created: `API` is `POST /v1/orders`, `PORTAL` a Payment Link. */
 export type OrderSource = Open<"API" | "PORTAL">;
@@ -66,8 +98,11 @@ export interface CreateOrderParams {
   redirectUrl?: string;
   /** https URL for this Order's webhooks; defaults to the store's URL for the mode. */
   webhookUrl?: string;
-  /** Methods allowed for this Order; defaults to every method the store has on. */
-  paymentMethods?: PaymentMethod[];
+  /**
+   * The Pay options the customer may use for this Order; defaults to `["BANK_SLIP"]`.
+   * One the store cannot take now answers `VALIDATION_ERROR` on `paymentMethods`.
+   */
+  paymentMethods?: (PayOption | LegacyPaymentMethod)[];
 }
 
 /** What `POST /v1/orders` returns: enough to send the customer to pay. */
@@ -84,7 +119,10 @@ export interface CreatedOrder {
 
 /** The payment that passed verification, or the slip waiting in `REVIEW`. */
 export interface Payment {
+  /** Who verified the payment, such as `BANK_SLIP` or `BEAM_CHECKOUT`. */
   method: PaymentMethod;
+  /** What the customer did, in the words `paymentMethods` uses. `null` for a provider payment type Ohnpay does not know yet. */
+  payOption: PayOption | null;
   paidAmount: Amount;
   /** The issuer's reference: `transRef` for a bank slip, the charge ID for Beam. */
   reference: string;

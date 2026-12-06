@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, mock, test } from "bun:test";
 import type { App } from "vue";
 import { OhnPay } from "../../js/src/ohnpay.ts";
-import { CHECKOUT, fakeFrameWindow, message, PAYMENT_URL, postFromFrame, useDom } from "../../js/test/dom.ts";
+import { CHECKOUT, closeAnimation, fakeFrameWindow, message, PAYMENT_URL, postFromFrame, useDom } from "../../js/test/dom.ts";
 import type { OhnPayModal } from "../src/index.ts";
 
 useDom();
@@ -141,6 +141,7 @@ describe("useOhnPayCheckout", () => {
     await settle();
     app!.unmount();
     app = null;
+    await closeAnimation();
     expect(document.querySelector("[data-ohnpay-modal]")).toBeNull();
   });
 });

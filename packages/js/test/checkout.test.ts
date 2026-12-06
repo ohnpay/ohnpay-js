@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { OhnPay } from "../src/ohnpay.ts";
 import type { CheckoutOptions } from "../src/types.ts";
-import { fakeFrameWindow, HOST_ORIGIN, message, PAYMENT_URL, postFromFrame, TXN, trapNavigation, useDom } from "./dom.ts";
+import { closeAnimation, fakeFrameWindow, HOST_ORIGIN, message, PAYMENT_URL, postFromFrame, TXN, trapNavigation, useDom } from "./dom.ts";
 
 useDom();
 
@@ -301,11 +301,6 @@ describe("modal", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
-
-/** Waits past the modal's close animation (MODAL_ANIMATION_MS in surfaces.ts). */
-function closeAnimation(): Promise<void> {
-  return Bun.sleep(250);
-}
 
 describe("checkout() mistakes throw", () => {
   test("bad paymentUrl", () => {

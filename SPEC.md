@@ -336,6 +336,7 @@ const event = await ohnpay.webhooks.verify(rawBody, request.headers.get('x-ohnpa
 - **ลงชื่อทุก request** ตาม Spec v2: header `X-Api-Key`, `X-Timestamp` (Unix วินาที), `X-Signature` = HMAC-SHA256 hex ด้วย secret key ของ `{timestamp}.{METHOD}.{path}.{rawBody}` โดย `{path}` รวม query string และ `{rawBody}` คือ byte ที่ส่งจริง (ไม่มี body = string ว่าง)
 - SDK serialize body ครั้งเดียว แล้วใช้ string เดียวกันทั้งลงชื่อและส่ง
 - ยอดเงินรับและคืนเป็น string `"1500.00"` เท่านั้น SDK ตรวจรูปแบบ ไม่ปัดเศษให้
+- `paymentMethods` เป็น Pay option (adr/0039 ของ repo ohnpay): `SLIP`, `PROMPTPAY_QR`, `TRUEMONEY_WALLET`, `CARD`, `CARD_INSTALLMENTS`, `E_WALLET`, `MOBILE_BANKING`, `BUY_NOW_PAY_LATER` บอกสิ่งที่ลูกค้าทำ ไม่ใช่ provider ค่าเดิม `BANK_SLIP`, `BEAM_CHECKOUT`, `FEELFREEPAY_QR` ยังรับแต่ type ติด `@deprecated` ส่วน `payment.method` ยังบอกว่าใครยืนยัน และ `payment.payOption` บอก Pay option ที่จ่ายจริง
 - แนะนำให้ใส่ `redirectUrl` ทุกครั้ง ถึงจะใช้โหมด inline (BYOK อาจต้อง redirect) ลูกค้าจะกลับมาที่ `{redirectUrl}?transactionId=…&orderId=…` โดยไม่มีผลลัพธ์ใน URL
 - Retry อัตโนมัติเฉพาะ network error / 5xx / `429` (เคารพ `Retry-After`) และเฉพาะ `GET` กับ `POST /orders` (idempotent ด้วย `orderId` + body เดิม) ลงชื่อใหม่ทุกครั้งที่ retry เพราะ timestamp เปลี่ยน
 - Error มาจาก envelope `{ success: false, error: { code, message, requestId } }` เป็นคลาส: `OhnPayAPIError { status, code, requestId, details }`, `OhnPayAuthenticationError` (`INVALID_SIGNATURE`), `OhnPayRateLimitError` (`RATE_LIMITED`), `OhnPaySignatureError` (webhook)

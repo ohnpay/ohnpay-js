@@ -169,6 +169,20 @@ describe("orders", () => {
     expect(order).toEqual(createdOrder);
   });
 
+  test("sends Pay options in paymentMethods as given", async () => {
+    const fake = fakeFetch(ok(createdOrder, 201));
+
+    await client(fake.fetch).orders.create({
+      orderId: "A001",
+      amount: "500.00",
+      paymentMethods: ["SLIP", "PROMPTPAY_QR", "CARD"],
+    });
+
+    expect(JSON.parse(fake.requests[0]!.body)).toMatchObject({
+      paymentMethods: ["SLIP", "PROMPTPAY_QR", "CARD"],
+    });
+  });
+
   test("encodes the Transaction ID into the path", async () => {
     const fake = fakeFetch(ok({}));
 
