@@ -1,34 +1,40 @@
 # @ohnpay/js
 
-แสดงหน้าชำระเงินของ Ohnpay ในเว็บของร้าน (inline หรือ modal) หรือพาลูกค้าไปหน้าชำระเงินเต็มจอ (redirect)
+Shows the Ohnpay payment page inside the merchant's website (inline or modal), or sends the customer to the full-screen payment page (redirect).
 
-ฝั่ง browser ไม่มี key และไม่ได้กำหนดยอดเงิน server ของร้านสร้าง Order ด้วย `POST /v1/orders` (ใช้ package `ohnpay`) แล้วส่ง `paymentUrl` มาให้หน้าเว็บ
+The browser holds no key and never sets an amount. The merchant's server creates the Order with `POST /v1/orders` (using the `ohnpay` package) and passes the `paymentUrl` to the page.
 
-> อย่ายืนยัน Order จาก `onStatus` เพราะใครก็ปลอมได้ผ่าน DevTools ให้ server ของร้านเรียก `GET /v1/orders/{transactionId}` หรือรอ webhook ที่ตรวจลายเซ็นแล้ว
+Full documentation: [docs.ohnpay.com](https://docs.ohnpay.com/sdk/browser)
 
-ก่อนใช้แบบ inline หรือ modal ต้องเพิ่มเว็บของร้านใน Allowed origins ของ Merchant portal ก่อน
+> Never confirm an Order from `onStatus`: anyone can fake it in DevTools. Have the merchant's server call `GET /v1/orders/{transactionId}`, or wait for a webhook whose signature you verified.
 
-## ติดตั้งจาก npm
+Before using inline or modal, add the merchant's website to Allowed origins in the Merchant portal.
+
+## Install from npm
+
+```bash
+npm install @ohnpay/js
+```
 
 ```ts
 import { loadOhnPay } from "@ohnpay/js";
 
-const ohnpay = await loadOhnPay({ locale: "th" }); // โหลด js.ohnpay.com/v1/ohnpay.js แค่ครั้งเดียว
+const ohnpay = await loadOhnPay({ locale: "th" }); // Loads js.ohnpay.com/v1/ohnpay.js once
 
 const checkout = ohnpay.checkout({
-  paymentUrl, // ได้มาจาก server ของร้าน
-  mode: "inline", // 'inline' | 'modal' (ค่าเริ่มต้น) | 'redirect'
+  paymentUrl, // From the merchant's server
+  mode: "inline", // 'inline' | 'modal' (default) | 'redirect'
   container: "#pay",
   onStatus: ({ transactionId }) => confirmOnServer(transactionId),
   onError: (error) => console.error(error.code, error.message),
 });
 
-checkout.destroy(); // เรียกเมื่อเลิกใช้
+checkout.destroy(); // When you no longer need it
 ```
 
-package นี้เป็นแค่ตัวโหลดแบบเดียวกับ Stripe.js ส่วน SDK จริงโหลดจาก `js.ohnpay.com` ทุกครั้ง ร้านจึงได้แพตช์ความปลอดภัยโดยไม่ต้องอัปเดต package import ในโค้ดฝั่ง server (SSR) ได้ แต่ต้องเรียก `loadOhnPay()` ใน browser เท่านั้น ถ้าเว็บใช้ CSP ให้เพิ่ม `https://js.ohnpay.com` ใน `script-src`
+Like Stripe.js, this package is only a loader. The SDK itself always loads from `js.ohnpay.com`, so merchants get security fixes without updating the package. You can import it in server-side (SSR) code, but call `loadOhnPay()` only in the browser. If the website uses a CSP, add `https://js.ohnpay.com` to `script-src`.
 
-## ใช้ผ่าน `<script>`
+## Use with `<script>`
 
 ```html
 <script src="https://js.ohnpay.com/v1/ohnpay.js"></script>
@@ -38,13 +44,13 @@ package นี้เป็นแค่ตัวโหลดแบบเดีย
 </script>
 ```
 
-## Callback และ error
+## Callbacks and errors
 
-| Callback | เรียกเมื่อ |
+| Callback | Called when |
 |---|---|
-| `onReady` | หน้าชำระเงินโหลดเสร็จ |
-| `onStatus` | สถานะเปลี่ยน รวมถึงครั้งแรกหลัง ready หลังจาก `PAID`, `EXPIRED` หรือ `CANCELLED` จะไม่เรียกอีก แต่ `REVIEW` ยังเปลี่ยนต่อได้ |
-| `onClose` | modal ปิดลง ทั้งตอนลูกค้าปิดเองและตอนปิดเองหลังจ่ายสำเร็จ Order ไม่ได้ถูกยกเลิก |
-| `onError` | ได้ `frame_load_timeout` (ส่วนใหญ่เพราะเว็บไม่อยู่ใน Allowed origins), `origin_not_allowed`, `order_not_found` หรือ `internal_error` |
+| `onReady` | The payment page has loaded |
+| `onStatus` | The status changes, including once right after ready. Not called again after `PAID`, `EXPIRED` or `CANCELLED`, but `REVIEW` can still change |
+| `onClose` | The modal closes, whether the customer closed it or it closed itself after payment. The Order is not cancelled |
+| `onError` | `frame_load_timeout` (usually because the website is not in Allowed origins), `origin_not_allowed`, `order_not_found` or `internal_error` |
 
-ถ้าเรียก `checkout()` ผิด SDK จะ throw `Error` ที่มี `code` ทันที ได้แก่ `invalid_payment_url`, `invalid_options` และ `container_not_found`
+If `checkout()` is called incorrectly, the SDK throws an `Error` with a `code` right away: `invalid_payment_url`, `invalid_options` or `container_not_found`.

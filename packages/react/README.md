@@ -1,16 +1,24 @@
 # @ohnpay/react
 
-หน้าชำระเงินของ Ohnpay สำหรับ React 18+ ครอบ [`@ohnpay/js`](../js) ซึ่งโหลด SDK จาก `js.ohnpay.com`
+The Ohnpay payment page for React 18+. Wraps [`@ohnpay/js`](https://github.com/ohnpay/ohnpay-js/tree/main/packages/js), which loads the SDK from `js.ohnpay.com`.
 
-> อย่ายืนยัน Order จาก `onStatus` ให้ server ของร้านเรียก `GET /v1/orders/{transactionId}` หรือรอ webhook ที่ตรวจลายเซ็นแล้ว
+Full documentation: [docs.ohnpay.com](https://docs.ohnpay.com/sdk/browser)
 
-## แสดงในหน้า (inline)
+> Never confirm an Order from `onStatus`. Have the merchant's server call `GET /v1/orders/{transactionId}`, or wait for a webhook whose signature you verified.
+
+## Install
+
+```bash
+npm install @ohnpay/react
+```
+
+## Embed in the page (inline)
 
 ```tsx
 import { OhnPayCheckout } from "@ohnpay/react";
 
 <OhnPayCheckout
-  paymentUrl={paymentUrl} // ได้มาจาก server ของร้าน (POST /v1/orders)
+  paymentUrl={paymentUrl} // From the merchant's server (POST /v1/orders)
   locale="th"
   onStatus={({ transactionId }) => confirmOnServer(transactionId)}
   onError={(error) => console.error(error.code)}
@@ -18,11 +26,11 @@ import { OhnPayCheckout } from "@ohnpay/react";
 />;
 ```
 
-- ใช้ใน StrictMode ได้ จะมี iframe แค่อันเดียว
-- เปลี่ยน `paymentUrl`, `mode` หรือ `locale` แล้ว component จะ mount ใหม่ แต่เปลี่ยน callback จะไม่ mount ใหม่
-- ถ้าใช้ `mode="modal"` modal จะเปิดทันทีที่ mount และ component จะไม่ render อะไรออกมาในหน้า
+- Works in StrictMode with a single iframe.
+- Changing `paymentUrl`, `mode` or `locale` remounts the checkout. Changing a callback does not.
+- With `mode="modal"`, the modal opens on mount and the component renders nothing in the page.
 
-## เปิด modal จากปุ่ม
+## Open a modal from a button
 
 ```tsx
 import { useOhnPayCheckout } from "@ohnpay/react";
@@ -30,17 +38,17 @@ import { useOhnPayCheckout } from "@ohnpay/react";
 function PayButton() {
   const checkout = useOhnPayCheckout({
     onStatus: ({ transactionId }) => confirmOnServer(transactionId),
-    onClose: () => console.log("modal ปิดแล้ว (Order ไม่ได้ถูกยกเลิก)"),
+    onClose: () => console.log("Modal closed (the Order was not cancelled)"),
   });
 
-  return <button onClick={async () => checkout.open(await createOrderOnServer())}>จ่ายเงิน</button>;
+  return <button onClick={async () => checkout.open(await createOrderOnServer())}>Pay</button>;
 }
 ```
 
-hook นี้คืน `open(paymentUrl)`, `close()`, `isOpen` และ `lastStatus` ซึ่งใช้แสดงผลอย่างเดียว modal จะปิดเองเมื่อ component unmount
+The hook returns `open(paymentUrl)`, `close()`, `isOpen` and `lastStatus` (for display only). The modal closes when the component unmounts.
 
 ## Next.js
 
-build ใส่ `"use client"` ไว้แล้ว จึงใช้ใน Server Component ได้เลย ส่วนการสร้าง Order ให้ทำใน Route Handler หรือ Server Action ด้วย package `ohnpay`
+The build already starts with `"use client"`, so you can render it from a Server Component. Create the Order in a Route Handler or Server Action with the `ohnpay` package.
 
-error ทุกอย่างส่งไปที่ `onError` ถ้าไม่ได้ใส่ `onError` จะเขียนลง `console.error` แทน
+Every error goes to `onError`. Without `onError`, errors are written to `console.error`.
