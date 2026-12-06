@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, mock, test } from "bun:test";
 import { act, StrictMode, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { OhnPay } from "../../js/src/ohnpay.ts";
-import { CHECKOUT, fakeFrameWindow, message, PAYMENT_URL, postFromFrame, useDom } from "../../js/test/dom.ts";
+import { CHECKOUT, closeAnimation, fakeFrameWindow, message, PAYMENT_URL, postFromFrame, useDom } from "../../js/test/dom.ts";
 import { OhnPayCheckout, useOhnPayCheckout, type OhnPayModal } from "../src/index.ts";
 
 useDom();
@@ -130,6 +130,7 @@ describe("useOhnPayCheckout", () => {
 
     expect(host.textContent).toBe("closed");
     expect(onClose).toHaveBeenCalledTimes(1);
+    await closeAnimation();
     expect(document.querySelector("[data-ohnpay-modal]")).toBeNull();
   });
 
@@ -140,12 +141,16 @@ describe("useOhnPayCheckout", () => {
     await act(async () => modal.open(PAYMENT_URL));
     await act(async () => modal.close());
 
+    await closeAnimation();
+
     expect(document.querySelector("[data-ohnpay-modal]")).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
 
     await act(async () => modal.open(PAYMENT_URL));
     await act(async () => root!.unmount());
     root = null;
+
+    await closeAnimation();
 
     expect(document.querySelector("[data-ohnpay-modal]")).toBeNull();
   });

@@ -77,3 +77,8 @@ export function message(type: string, data?: unknown) {
     data,
   };
 }
+
+/** Waits past the modal's close animation (MODAL_ANIMATION_MS in surfaces.ts): the overlay stays until it ends. */
+export function closeAnimation(): Promise<void> {
+  return Bun.sleep(250);
+}
