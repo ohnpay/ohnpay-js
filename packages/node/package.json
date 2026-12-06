@@ -1,6 +1,6 @@
 {
   "name": "ohnpay",
-  "version": "0.1.0-rc.2",
+  "version": "0.1.0-rc.3",
   "description": "Server SDK for the Ohnpay Merchant API: create Orders, read their status and verify webhooks.",
   "license": "MIT",
   "homepage": "https://github.com/sirilerklab/ohnpay-sdk/tree/main/packages/node#readme",

@@ -1,6 +1,6 @@
 {
   "name": "@ohnpay/vue",
-  "version": "0.1.0-rc.2",
+  "version": "0.1.0-rc.3",
   "description": "Vue 3 components for Ohnpay checkout: OhnPayCheckout and useOhnPayCheckout.",
   "license": "MIT",
   "homepage": "https://github.com/sirilerklab/ohnpay-sdk/tree/main/packages/vue#readme",
