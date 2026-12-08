@@ -14,14 +14,17 @@ export {
   OhnPayConnectionError,
   OhnPayAPIError,
   OhnPayAuthenticationError,
+  OhnPayPermissionError,
+  OhnPayConflictError,
   OhnPayRateLimitError,
+  OhnPayRefundLimitError,
   OhnPaySignatureError,
   type ApiErrorFields,
 } from "./errors.ts";
 export { signRequest, type SignedParts } from "./http.ts";
 export { importHmacKey } from "./crypto.ts";
 export { isAmount } from "./money.ts";
-export { Orders, OrderWebhooks } from "./orders.ts";
+export { Orders, OrderRefunds, OrderWebhooks } from "./orders.ts";
 export {
   verifyWebhook,
   Webhooks,

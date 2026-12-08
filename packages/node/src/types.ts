@@ -153,10 +153,79 @@ export interface Order {
   slipAttempts: number;
   /** `null` until a payment passes verification; set in `REVIEW` too. */
   payment: Payment | null;
+  /**
+   * Refunds of the Order's payments made through the store's own Payment
+   * provider, oldest first; `[]` when there are none. A slip never has one.
+   * Refunds never change `status`: a refunded Order stays `PAID`.
+   */
+  refunds: Refund[];
+  /**
+   * Sum of the `SUCCEEDED` Refunds of the payment in `payment` only. Compare it
+   * with `payment.paidAmount` to tell a full refund from a partial one. A
+   * refunded duplicate or late payment is listed in `refunds` but not counted here.
+   */
+  refundedAmount: Amount;
   createdAt: string;
   expiresAt: string;
   paidAt: string | null;
   [field: string]: unknown;
+}
+
+/** Status of a Refund. `SUCCEEDED` and `FAILED` are final. */
+export type RefundStatus = Open<"PENDING" | "SUCCEEDED" | "FAILED">;
+
+/**
+ * Money the store gave back for one payment, through its own Payment provider
+ * account. Ohnpay asks the provider; the money goes from the store's account at
+ * the provider back to the customer and never passes through Ohnpay.
+ */
+export interface Refund {
+  /** Ohnpay's ID of the Refund, `rfd_…`. */
+  refundId: string;
+  /** `PENDING` until the provider confirms it. */
+  status: RefundStatus;
+  amount: Amount;
+  currency: Open<"THB">;
+  /** The store's Payment provider that refunds it, such as `beam`. */
+  provider: string;
+  /** The provider's ID of the Refund; `null` until the provider accepts the request. */
+  reference: string | null;
+  /** `reference` of the payment given back: `payment.reference`, or another value for a duplicate or late payment. */
+  paymentReference: string;
+  /** Why a Refund is `FAILED`: the provider's code, or `NOT_SENT`. `null` otherwise. */
+  failureCode: string | null;
+  createdAt: string;
+  /** When the provider finished the Refund; `null` until `SUCCEEDED`. */
+  refundedAt: string | null;
+  [field: string]: unknown;
+}
+
+/** Body of `POST /v1/orders/{transactionId}/refunds`. */
+export interface CreateRefundParams {
+  /**
+   * How much to give back, as a 2-decimal string. Several Refunds of one payment
+   * never add up to more than was paid. Where the provider takes no partial
+   * refund for the channel (Beam: anything but `CARD`), send the whole payment.
+   */
+  amount: Amount;
+  /**
+   * `reference` of the payment to give back. Leave it out for the payment that
+   * paid the Order (`payment.reference`); name it for a duplicate or late payment.
+   */
+  paymentReference?: string;
+}
+
+/** Options of `orders.refunds.create` that are not part of the body. */
+export interface CreateRefundOptions {
+  /**
+   * Sent as the `Idempotency-Key` header: the same key with the same body returns
+   * the same Refund, so a retry never refunds twice; the same key with another
+   * body answers `409 IDEMPOTENCY_KEY_CONFLICT`. 1 to 255 visible ASCII characters,
+   * unique per store. Derive it from your own record of the refund and reuse it
+   * on every retry. Left out, the SDK makes one with `crypto.randomUUID()`, which
+   * covers only the SDK's own retries of this one call.
+   */
+  idempotencyKey?: string;
 }
 
 /** The merchant's decision on an Order in `REVIEW`. */
@@ -187,9 +256,13 @@ export interface WebhookResend {
   [field: string]: unknown;
 }
 
-/** Type of a webhook Event. */
+/**
+ * Type of a webhook Event. `order.refunded` is sent when a Refund becomes
+ * `SUCCEEDED`; the Order's `status` does not change (it stays `PAID`), so read
+ * `refunds` and `refundedAmount`. Answer `2xx` to types you do not know.
+ */
 export type WebhookEventType = Open<
-  "order.review" | "order.paid" | "order.expired" | "order.cancelled"
+  "order.review" | "order.paid" | "order.expired" | "order.cancelled" | "order.refunded"
 >;
 
 /** A webhook Event after its signature checks out. */
@@ -220,5 +293,8 @@ export type ApiErrorCode = Open<
   | "INVALID_STATE"
   | "MERCHANT_CLOSED"
   | "RATE_LIMITED"
+  | "REFUNDS_NOT_ALLOWED"
+  | "IDEMPOTENCY_KEY_CONFLICT"
+  | "REFUND_LIMIT_EXCEEDED"
   | "INTERNAL_ERROR"
 >;

@@ -188,6 +188,8 @@ For a store that works end to end, see [`examples/html`](examples/html). How to 
 | `EXPIRED` | Past the transfer deadline and the 10-minute Grace period, or the slip failed 5 times. Final | `order.expired` |
 | `CANCELLED` | Cancelled by the merchant with `orders.cancel()`. Final | `order.cancelled` |
 
+A refund never changes the status: a refunded Order stays `PAID`. When a refund through the store's own Payment provider succeeds, Ohnpay sends `order.refunded` with the Order's `refunds` and `refundedAmount`. The server can ask for a refund with `orders.refunds.create()` once the Owner turns refunds on for that API key in the Merchant portal and sets a daily limit. Only payments made through a connected provider on a channel it refunds by API can be refunded, never a transfer slip. See [`packages/node`](packages/node#refunds).
+
 Set the transfer deadline with `expiresIn`, from 60 to 86400 seconds (default 900). A customer who transferred in time can still attach a slip for another 10 minutes, the Grace period.
 
 ## Display modes

@@ -2,8 +2,11 @@ import { hmacHex, importHmacKey, type HmacKey } from "./crypto.ts";
 import {
   OhnPayAPIError,
   OhnPayAuthenticationError,
+  OhnPayConflictError,
   OhnPayConnectionError,
+  OhnPayPermissionError,
   OhnPayRateLimitError,
+  OhnPayRefundLimitError,
   type ApiErrorFields,
 } from "./errors.ts";
 import { VERSION } from "./version.ts";
@@ -25,9 +28,12 @@ export interface ApiRequest {
   path: string;
   query?: Record<string, string>;
   body?: unknown;
+  /** Extra headers, such as `Idempotency-Key`. Not covered by `X-Signature` (Spec v2 signs method, path and body). */
+  headers?: Record<string, string>;
   /**
-   * Whether a failure with no answer, a 5xx or a 429 may be sent again.
-   * Only `GET` and `POST /orders` (idempotent through `orderId` + same body) are.
+   * Whether a failure with no answer, a 5xx or a 429 may be sent again. Only
+   * requests the API dedupes are: `GET`, `POST /orders` (through `orderId` + same
+   * body) and `POST /orders/{id}/refunds` (through `Idempotency-Key` + same body).
    */
   retryable: boolean;
 }
@@ -73,7 +79,7 @@ export class HttpClient {
     const url = this.#url(request);
 
     for (let attempt = 0; ; attempt += 1) {
-      const outcome = await this.#send(request.method, url, rawBody);
+      const outcome = await this.#send(request.method, url, rawBody, request.headers ?? {});
       const retriesLeft = request.retryable && attempt < this.#config.maxRetries;
 
       if (outcome.kind === "data") return outcome.data as T;
@@ -96,7 +102,12 @@ export class HttpClient {
     return url;
   }
 
-  async #send(method: string, url: URL, rawBody: string): Promise<Outcome> {
+  async #send(
+    method: string,
+    url: URL,
+    rawBody: string,
+    extraHeaders: Record<string, string>,
+  ): Promise<Outcome> {
     // A new timestamp per attempt: a retry signs again instead of replaying an old signature.
     const timestamp = Math.floor(Date.now() / 1000);
     const signature = await signRequest(this.#key, {
@@ -107,6 +118,7 @@ export class HttpClient {
     });
 
     const headers: Record<string, string> = {
+      ...extraHeaders,
       Accept: "application/json",
       "User-Agent": `ohnpay-node/${VERSION}`,
       "X-Api-Key": this.#config.apiKey,
@@ -191,6 +203,11 @@ function apiError(
   };
 
   if (status === 401) return new OhnPayAuthenticationError(fields);
+  if (status === 403) return new OhnPayPermissionError(fields);
+  if (status === 409) return new OhnPayConflictError(fields);
+  if (status === 429 && fields.code === "REFUND_LIMIT_EXCEEDED") {
+    return new OhnPayRefundLimitError({ ...fields, retryAfterSeconds });
+  }
   if (status === 429) return new OhnPayRateLimitError({ ...fields, retryAfterSeconds });
 
   return new OhnPayAPIError(fields);
@@ -220,9 +237,14 @@ function retryDelayMs(outcome: Extract<Outcome, { kind: "error" }>, attempt: num
   return backoff / 2 + Math.random() * (backoff / 2);
 }
 
-/** Network failures, 5xx and 429 may succeed later; any other answer will not. */
+/**
+ * Network failures, 5xx and 429 may succeed later; any other answer will not.
+ * A refund over the daily limit is not a rate limit to wait out: refunding
+ * once the day turns is the caller's decision, never the SDK's.
+ */
 function isTransient(error: OhnPayAPIError | OhnPayConnectionError): boolean {
   if (error instanceof OhnPayConnectionError) return true;
+  if (error instanceof OhnPayRefundLimitError) return false;
 
   return error.status >= 500 || error.status === 429;
 }
