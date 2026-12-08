@@ -70,4 +70,55 @@ describe("verifyWebhook", () => {
       await expect(verify()).rejects.toBeInstanceOf(OhnPaySignatureError);
     });
   }
+
+  test("returns order.refunded with the Order still PAID", async () => {
+    const refundedBody = JSON.stringify({
+      eventId: "evt_02",
+      type: "order.refunded",
+      mode: "live",
+      createdAt: "2026-11-29T09:59:58+07:00",
+      data: {
+        order: {
+          transactionId: "txn_01",
+          status: "PAID",
+          totalAmount: "500.00",
+          payment: { paidAmount: "500.00", reference: "ch_1" },
+          refunds: [
+            {
+              refundId: "rfd_01",
+              status: "SUCCEEDED",
+              amount: "200.00",
+              paymentReference: "ch_1",
+              failureCode: null,
+            },
+          ],
+          refundedAmount: "200.00",
+        },
+      },
+    });
+
+    const event = await verifyWebhook(refundedBody, webhookHeader(SECRET, refundedBody, T), SECRET, {
+      now: NOW,
+      expectedMode: "live",
+    });
+
+    expect(event.type).toBe("order.refunded");
+    expect(event.data.order.status).toBe("PAID");
+    expect(event.data.order.refundedAmount).toBe("200.00");
+    expect(event.data.order.refunds[0]!.status).toBe("SUCCEEDED");
+  });
+
+  test("returns an event type it does not know", async () => {
+    const futureBody = JSON.stringify({
+      eventId: "evt_03",
+      type: "order.something_new",
+      mode: "test",
+      createdAt: "2026-11-29T09:59:58+07:00",
+      data: { order: { transactionId: "txn_01", status: "PAID" } },
+    });
+
+    const event = await verifyWebhook(futureBody, webhookHeader(SECRET, futureBody, T), SECRET, { now: NOW });
+
+    expect(event.type).toBe("order.something_new");
+  });
 });

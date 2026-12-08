@@ -52,6 +52,30 @@ if (current.status === "PAID" && current.totalAmount === "500.00") {
 
 An option the merchant cannot take yet throws `OhnPayAPIError` with `code` `VALIDATION_ERROR`. The old values `BANK_SLIP`, `BEAM_CHECKOUT` and `FEELFREEPAY_QR` still work but are deprecated. A paid Order has `payment.payOption` (how the customer paid) and `payment.method` (who verified it).
 
+## Refunds
+
+`orders.refunds.create()` asks the store's own Payment provider to give a payment back. The money goes from the store's account at the provider back to the customer. It never passes through Ohnpay.
+
+- It works only for a payment made through a provider the store connected, on a channel that provider refunds by API. Each provider's own rules apply. For example, Beam refunds part of a payment only for `CARD`; for other channels, send the whole amount. A transfer slip can never be refunded this way, because the money sits in the store's bank account.
+- Refunds are off for every API key. In the Merchant portal, the Owner turns them on for one key at a time and sets that key's daily limit. Each refund made through the API sends the Owner an Alert.
+- The answer is a `PENDING` Refund. The provider confirms it later. The Order's `status` stays `PAID`; read `refunds` and `refundedAmount` on the Order.
+
+```ts
+const refund = await ohnpay.orders.refunds.create(
+  order.transactionId,
+  { amount: "200.00" }, // A 2-decimal string. Add paymentReference to refund a duplicate payment
+  { idempotencyKey: `refund-${myRefund.id}` }, // Reuse the same key whenever you retry this refund
+);
+// refund.status === "PENDING"
+
+// Later, from your server: a verified order.refunded webhook, or
+const current = await ohnpay.orders.retrieve(order.transactionId);
+current.refunds; // [{ refundId, status: "SUCCEEDED", amount: "200.00", ... }]
+current.refundedAmount; // "200.00", compare with current.payment.paidAmount
+```
+
+`Idempotency-Key` is required. The same key with the same body returns the same Refund, so retrying never refunds twice. The same key with a different body throws `OhnPayConflictError` (`IDEMPOTENCY_KEY_CONFLICT`). If you leave `idempotencyKey` out, the SDK makes one with `crypto.randomUUID()`. That key only covers the SDK's own retries of this one call, so pass your own key if your code might send the same refund again.
+
 ## Webhooks
 
 ```ts
@@ -75,6 +99,7 @@ export async function POST(request: Request) {
 }
 ```
 
+- `order.refunded` is sent when a Refund becomes `SUCCEEDED`. The Order's `status` does not change (usually `PAID`). Answer `2xx` to event types you do not know.
 - Each mode has its own webhook secret. If one endpoint receives both Live and Sandbox, verify with the secret of that mode and check `event.mode`.
 - Answer `2xx` within 9 seconds. Do slow work after you answer.
 
@@ -87,6 +112,7 @@ export async function POST(request: Request) {
 | `orders.retrieveByOrderId(orderId)` | `GET /v1/orders?orderId=` |
 | `orders.cancel(transactionId)` | `POST /v1/orders/{transactionId}/cancel` |
 | `orders.review(transactionId, { decision, note })` | `POST /v1/orders/{transactionId}/review` |
+| `orders.refunds.create(transactionId, { amount, paymentReference? }, { idempotencyKey? })` | `POST /v1/orders/{transactionId}/refunds` |
 | `orders.webhooks.list(transactionId)` | `GET /v1/orders/{transactionId}/webhooks` |
 | `orders.webhooks.resend(transactionId)` | `POST /v1/orders/{transactionId}/webhooks/resend` |
 
@@ -97,8 +123,11 @@ export async function POST(request: Request) {
 | `OhnPayInvalidRequestError` | The SDK rejects the input before sending, for example an amount that is not a 2-decimal string |
 | `OhnPayAPIError` | The API returned an error. Has `status`, `code`, `requestId` and `details` |
 | `OhnPayAuthenticationError` | `401 INVALID_SIGNATURE`: wrong keys, a key from the other mode, or a clock more than 5 minutes off |
+| `OhnPayPermissionError` | `403`. `REFUNDS_NOT_ALLOWED`: the Owner has not turned refunds on for this API key, or the key belongs to a Partner, who can never refund for a store |
+| `OhnPayConflictError` | `409`. `code` says why: `IDEMPOTENCY_KEY_CONFLICT`, `ORDER_ID_CONFLICT`, `INVALID_STATE` or `MERCHANT_CLOSED` |
 | `OhnPayRateLimitError` | `429`. `retryAfterSeconds` says how long to wait |
+| `OhnPayRefundLimitError` | `429 REFUND_LIMIT_EXCEEDED`: this refund would take the key past its daily limit (Thai calendar day). A subclass of `OhnPayRateLimitError`; never retried by the SDK |
 | `OhnPayConnectionError` | The API cannot be reached or the request timed out |
 | `OhnPaySignatureError` | A webhook failed verification |
 
-The SDK retries on its own (`maxRetries`, default 2) on network errors, 5xx and 429, and only for `GET` requests and `orders.create`. Every retry is signed again.
+The SDK retries on its own (`maxRetries`, default 2) on network errors, 5xx and `429 RATE_LIMITED`, and only for `GET` requests, `orders.create` and `orders.refunds.create` (which keeps the same `Idempotency-Key` on every attempt). Every retry is signed again.

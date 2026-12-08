@@ -325,8 +325,15 @@ await ohnpay.orders.review(order.transactionId, { decision: 'APPROVE', note: '..
 await ohnpay.orders.webhooks.list(order.transactionId);
 await ohnpay.orders.webhooks.resend(order.transactionId);
 
+const refund = await ohnpay.orders.refunds.create(
+  order.transactionId,
+  { amount: '200.00' },                     // paymentReference ไม่บังคับ: ใส่เมื่อคืนการจ่ายซ้ำ
+  { idempotencyKey: 'refund-A001-1' },      // ไม่ส่ง → SDK สร้างด้วย crypto.randomUUID()
+);
+// → 202 { refundId: 'rfd_…', status: 'PENDING', amount, currency, provider, reference, paymentReference, failureCode, createdAt, refundedAt }
+
 const event = await ohnpay.webhooks.verify(rawBody, request.headers.get('x-ohnpay-signature'), webhookSecret);
-// → { eventId, type: 'order.paid' | 'order.review' | 'order.expired' | 'order.cancelled', mode: 'live' | 'test', createdAt, data: { order } }
+// → { eventId, type: 'order.paid' | 'order.review' | 'order.expired' | 'order.cancelled' | 'order.refunded', mode: 'live' | 'test', createdAt, data: { order } }
 // ลายเซ็นผิด / t ห่างเกิน 5 นาที → throw OhnPaySignatureError
 ```
 
@@ -338,9 +345,11 @@ const event = await ohnpay.webhooks.verify(rawBody, request.headers.get('x-ohnpa
 - ยอดเงินรับและคืนเป็น string `"1500.00"` เท่านั้น SDK ตรวจรูปแบบ ไม่ปัดเศษให้
 - `paymentMethods` เป็น Pay option (adr/0039 ของ repo ohnpay): `SLIP`, `PROMPTPAY_QR`, `TRUEMONEY_WALLET`, `CARD`, `CARD_INSTALLMENTS`, `E_WALLET`, `MOBILE_BANKING`, `BUY_NOW_PAY_LATER` บอกสิ่งที่ลูกค้าทำ ไม่ใช่ provider ค่าเดิม `BANK_SLIP`, `BEAM_CHECKOUT`, `FEELFREEPAY_QR` ยังรับแต่ type ติด `@deprecated` ส่วน `payment.method` ยังบอกว่าใครยืนยัน และ `payment.payOption` บอก Pay option ที่จ่ายจริง
 - แนะนำให้ใส่ `redirectUrl` ทุกครั้ง ถึงจะใช้โหมด inline (BYOK อาจต้อง redirect) ลูกค้าจะกลับมาที่ `{redirectUrl}?transactionId=…&orderId=…` โดยไม่มีผลลัพธ์ใน URL
-- Retry อัตโนมัติเฉพาะ network error / 5xx / `429` (เคารพ `Retry-After`) และเฉพาะ `GET` กับ `POST /orders` (idempotent ด้วย `orderId` + body เดิม) ลงชื่อใหม่ทุกครั้งที่ retry เพราะ timestamp เปลี่ยน
-- Error มาจาก envelope `{ success: false, error: { code, message, requestId } }` เป็นคลาส: `OhnPayAPIError { status, code, requestId, details }`, `OhnPayAuthenticationError` (`INVALID_SIGNATURE`), `OhnPayRateLimitError` (`RATE_LIMITED`), `OhnPaySignatureError` (webhook)
-- type ของ `code` ครอบคลุม `VALIDATION_ERROR`, `AMOUNT_MISMATCH`, `INVALID_SIGNATURE`, `INSUFFICIENT_CREDIT`, `ORDER_NOT_FOUND`, `NOT_FOUND`, `ORDER_ID_CONFLICT`, `INVALID_STATE`, `MERCHANT_CLOSED`, `RATE_LIMITED`, `INTERNAL_ERROR` และต้องรับ code ที่ไม่รู้จักได้
+- Retry อัตโนมัติเฉพาะ network error / 5xx / `429 RATE_LIMITED` (เคารพ `Retry-After`) และเฉพาะ `GET`, `POST /orders` (idempotent ด้วย `orderId` + body เดิม) และ `POST /orders/{transactionId}/refunds` (idempotent ด้วย `Idempotency-Key` + body เดิม ใช้ key เดิมทุกครั้งที่ retry) ลงชื่อใหม่ทุกครั้งที่ retry เพราะ timestamp เปลี่ยน `429 REFUND_LIMIT_EXCEEDED` ไม่ retry เอง
+- Error มาจาก envelope `{ success: false, error: { code, message, requestId } }` เป็นคลาส: `OhnPayAPIError { status, code, requestId, details }`, `OhnPayAuthenticationError` (`401`), `OhnPayPermissionError` (`403` เช่น `REFUNDS_NOT_ALLOWED`), `OhnPayConflictError` (`409` เช่น `IDEMPOTENCY_KEY_CONFLICT`), `OhnPayRateLimitError` (`429`), `OhnPayRefundLimitError` (`429 REFUND_LIMIT_EXCEEDED` เป็น subclass ของ `OhnPayRateLimitError`), `OhnPaySignatureError` (webhook)
+- type ของ `code` ครอบคลุม `VALIDATION_ERROR`, `AMOUNT_MISMATCH`, `INVALID_SIGNATURE`, `INSUFFICIENT_CREDIT`, `ORDER_NOT_FOUND`, `NOT_FOUND`, `ORDER_ID_CONFLICT`, `INVALID_STATE`, `MERCHANT_CLOSED`, `RATE_LIMITED`, `REFUNDS_NOT_ALLOWED`, `IDEMPOTENCY_KEY_CONFLICT`, `REFUND_LIMIT_EXCEEDED`, `INTERNAL_ERROR` และต้องรับ code ที่ไม่รู้จักได้
+- **Refund** (adr/0044 ของ repo ohnpay) `orders.refunds.create` สั่ง Payment provider ของร้านคืนเงินด้วย credential ของร้านเอง เงินไม่ผ่าน Ohnpay คืนได้เฉพาะการจ่ายผ่าน Provider connection ในช่องทางที่ provider คืนผ่าน API ได้ ตามเงื่อนไขของแต่ละเจ้า (Beam คืนบางส่วนได้เฉพาะ `CARD`) สลิปคืนไม่ได้ key ทุกตัวปิดสิทธิ์คืนเงินไว้จนกว่า Owner จะเปิดและตั้งเพดานต่อวันใน Merchant portal Partner สั่งคืนแทนร้านไม่ได้ ตอบ `202` พร้อม Refund ที่ `PENDING` ร้านยืนยันผลจาก server (`orders.retrieve` หรือ webhook `order.refunded` ที่ตรวจลายเซ็นแล้ว) Order ยัง `PAID` และได้ `refunds[]` กับ `refundedAmount` ยอดเป็น string 2 ตำแหน่ง SDK ตรวจรูปแบบ ไม่ปัดเศษ
+- `Idempotency-Key` บังคับสำหรับ Refund (1–255 ตัวอักษร ASCII ที่มองเห็นได้) ไม่อยู่ในลายเซ็น ถ้าไม่ส่ง SDK สร้างด้วย `crypto.randomUUID()` ซึ่งกันซ้ำได้เฉพาะการ retry ของ SDK ในการเรียกครั้งนั้น ร้านที่อาจส่งคำขอเดิมซ้ำ (เช่นหลัง restart) ต้องส่ง key ของตัวเองและใช้ key เดิมทุกครั้ง
 - type ของ response ต้องไม่พังเมื่อมี field, ค่า enum หรือ event type ใหม่ (Spec v2 เพิ่มได้โดยไม่ออกเวอร์ชันใหม่)
 - `webhooks.verify` รับ header `X-Ohnpay-Signature: t=…,v1=…` คำนวณ `HMAC-SHA256(webhookSecret, "{t}.{rawBody}")` จาก raw body เทียบแบบ constant-time ปฏิเสธ `t` ที่ห่างเกิน 5 นาที ใช้ Web Crypto (`crypto.subtle`) ให้ทำงานได้ทั้ง Node 18+, Bun และ Cloudflare Workers
 - Doc ต้องบอกว่าการ dedupe ด้วย `eventId` เป็นหน้าที่ของร้าน และก่อนส่งของควรยืนยันด้วย `orders.retrieve` อีกครั้ง
@@ -354,10 +363,11 @@ const event = await ohnpay.webhooks.verify(rawBody, request.headers.get('x-ohnpa
 | `GET` | `/v1/orders?orderId={orderId}` | `orders.retrieveByOrderId` |
 | `POST` | `/v1/orders/{transactionId}/cancel` | `orders.cancel` |
 | `POST` | `/v1/orders/{transactionId}/review` | `orders.review` |
+| `POST` | `/v1/orders/{transactionId}/refunds` | `orders.refunds.create` (adr/0044 ระยะ 3) |
 | `GET` | `/v1/orders/{transactionId}/webhooks` | `orders.webhooks.list` |
 | `POST` | `/v1/orders/{transactionId}/webhooks/resend` | `orders.webhooks.resend` |
 
-ไม่ต้องเพิ่ม endpoint ใหม่ฝั่ง OhnPay
+ไม่ต้องเพิ่ม endpoint ใหม่ฝั่ง OhnPay (`/refunds` มาจาก adr/0044 ของ repo ohnpay ไม่ได้เพิ่มเพื่อ SDK)
 
 ---
 

@@ -1,5 +1,5 @@
 import { OhnPayInvalidRequestError } from "./errors.ts";
-import type { CreateOrderParams } from "./types.ts";
+import type { CreateOrderParams, CreateRefundParams } from "./types.ts";
 
 const AMOUNT_PATTERN = /^\d+\.\d{2}$/;
 
@@ -20,6 +20,15 @@ export function assertOrderAmounts(params: CreateOrderParams): void {
   params.products?.forEach((product, index) => {
     assertAmount(`products[${index}].pricePerUnit`, product.pricePerUnit);
   });
+}
+
+/** Same check for a Refund, whose `amount` is required. */
+export function assertRefundAmount(params: CreateRefundParams): void {
+  if (params.amount === undefined) {
+    throw new OhnPayInvalidRequestError('amount is required, such as "200.00"');
+  }
+
+  assertAmount("amount", params.amount);
 }
 
 function assertAmount(field: string, value: unknown): void {

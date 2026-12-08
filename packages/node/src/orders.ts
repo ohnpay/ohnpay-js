@@ -1,10 +1,13 @@
 import { OhnPayInvalidRequestError } from "./errors.ts";
 import type { HttpClient } from "./http.ts";
-import { assertOrderAmounts } from "./money.ts";
+import { assertOrderAmounts, assertRefundAmount } from "./money.ts";
 import type {
   CreatedOrder,
   CreateOrderParams,
+  CreateRefundOptions,
+  CreateRefundParams,
   Order,
+  Refund,
   ReviewOrderParams,
   WebhookDelivery,
   WebhookResend,
@@ -40,14 +43,67 @@ export class OrderWebhooks {
   }
 }
 
+/** Longest `Idempotency-Key` the API takes. */
+const IDEMPOTENCY_KEY_MAX_LENGTH = 255;
+
+/** Visible ASCII only, as the API requires of `Idempotency-Key`. */
+const IDEMPOTENCY_KEY_PATTERN = /^[\x21-\x7e]+$/;
+
+/**
+ * Refunds of an Order: `ohnpay.orders.refunds`. Read them on the Order
+ * (`refunds`, `refundedAmount`); this asks for a new one.
+ */
+export class OrderRefunds {
+  readonly #http: HttpClient;
+
+  constructor(http: HttpClient) {
+    this.#http = http;
+  }
+
+  /**
+   * Ask the store's own Payment provider to give a payment back. Works only for
+   * a payment made through that provider on a channel it refunds by API (never a
+   * slip), and only with an API key the Owner turned refunds on for in the
+   * Merchant portal, within the daily limit set there. Every call sends the Owner
+   * an Alert.
+   *
+   * Answers the Refund as `PENDING`: the provider confirms it later. Learn the
+   * result from a verified `order.refunded` webhook or `orders.retrieve`.
+   *
+   * Retried safely through `Idempotency-Key`. Pass your own `idempotencyKey` and
+   * reuse it whenever you send the same refund again, even after a restart.
+   */
+  async create(
+    transactionId: string,
+    params: CreateRefundParams,
+    options: CreateRefundOptions = {},
+  ): Promise<Refund> {
+    assertRefundAmount(params);
+
+    const idempotencyKey = options.idempotencyKey ?? crypto.randomUUID();
+    assertIdempotencyKey(idempotencyKey);
+
+    return this.#http.request({
+      method: "POST",
+      path: `${orderPath(transactionId)}/refunds`,
+      body: params,
+      headers: { "Idempotency-Key": idempotencyKey },
+      // One key for every attempt of this call: a retry finds the first Refund instead of making a second.
+      retryable: true,
+    });
+  }
+}
+
 /** Orders of the Merchant API: `ohnpay.orders`. */
 export class Orders {
   readonly #http: HttpClient;
   readonly webhooks: OrderWebhooks;
+  readonly refunds: OrderRefunds;
 
   constructor(http: HttpClient) {
     this.#http = http;
     this.webhooks = new OrderWebhooks(http);
+    this.refunds = new OrderRefunds(http);
   }
 
   /**
@@ -114,6 +170,17 @@ function orderPath(transactionId: string): string {
   assertPresent("transactionId", transactionId);
 
   return `/orders/${encodeURIComponent(transactionId)}`;
+}
+
+function assertIdempotencyKey(value: unknown): void {
+  const valid = typeof value === "string"
+    && value.length <= IDEMPOTENCY_KEY_MAX_LENGTH
+    && IDEMPOTENCY_KEY_PATTERN.test(value);
+  if (valid) return;
+
+  throw new OhnPayInvalidRequestError(
+    `idempotencyKey must be 1 to ${IDEMPOTENCY_KEY_MAX_LENGTH} visible ASCII characters`,
+  );
 }
 
 function assertPresent(field: string, value: unknown): void {
