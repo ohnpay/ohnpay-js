@@ -15,12 +15,18 @@ export interface Surface {
 /**
  * The iframe of the checkout. No `allow-top-navigation`: the frame cannot move
  * the merchant's page itself; it asks the SDK with `redirect` (SPEC §5.4).
+ * `allow-popups-to-escape-sandbox`: the popup the frame opens for a payment
+ * provider's page runs that page without our sandbox, which card forms and
+ * 3-D Secure need. The frame only ever opens a page of its own origin.
  */
 export function createFrame(src: string, locale: Locale): HTMLIFrameElement {
   const iframe = document.createElement("iframe");
   iframe.src = src;
   iframe.title = locale === "th" ? "ชำระเงินด้วย Ohnpay" : "Pay with Ohnpay";
-  iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups");
+  iframe.setAttribute(
+    "sandbox",
+    "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox",
+  );
   iframe.setAttribute("allow", "clipboard-write");
   iframe.setAttribute("allowtransparency", "true");
 

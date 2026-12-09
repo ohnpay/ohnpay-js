@@ -57,7 +57,7 @@ describe("embedUrl", () => {
     const target = parsePaymentUrl(`https://sandbox-checkout.ohnpay.com/p/${TXN}`, CHECKOUT_ORIGINS);
 
     expect(embedUrl(target, "https://shop.example", "en", "modal")).toBe(
-      `https://sandbox-checkout.ohnpay.com/e/${TXN}?parent=https%3A%2F%2Fshop.example&locale=en&mode=modal`,
+      `https://sandbox-checkout.ohnpay.com/e/${TXN}?parent=https%3A%2F%2Fshop.example&locale=en&mode=modal&popup=1`,
     );
   });
 });
