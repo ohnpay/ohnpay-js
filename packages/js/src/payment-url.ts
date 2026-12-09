@@ -47,9 +47,11 @@ export function parsePaymentUrl(paymentUrl: unknown, allowedOrigins: readonly st
 }
 
 /**
- * The embed route of the Order: `/e/{transactionId}?parent=…&locale=…&mode=…`.
+ * The embed route of the Order: `/e/{transactionId}?parent=…&locale=…&mode=…&popup=1`.
  * The server checks `parent` against the store's Allowed origins; `mode` tells
- * the page whether it fills a fixed-size modal or grows inline.
+ * the page whether it fills a fixed-size modal or grows inline. `popup=1` says
+ * the iframe lets a popup leave its sandbox, so the frame may open a payment
+ * provider's page in a window of its own instead of asking for `redirect`.
  */
 export function embedUrl(
   target: PaymentTarget,
@@ -61,6 +63,7 @@ export function embedUrl(
   url.searchParams.set("parent", parentOrigin);
   url.searchParams.set("locale", locale);
   url.searchParams.set("mode", mode);
+  url.searchParams.set("popup", "1");
 
   return url.href;
 }

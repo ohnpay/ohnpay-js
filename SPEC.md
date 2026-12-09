@@ -202,7 +202,7 @@ interface OhnPayMessage<T extends string = string, D = unknown> {
 | `close` | – | ลูกค้ากดปิดในหน้า (modal) |
 | `error` | `{ code: OhnPayErrorCode, message: string }` | |
 | `needs_redirect` | – | ฝังไม่ได้ เช่น browser บล็อก cookie ของ frame ให้ SDK เปลี่ยนเป็นโหมด redirect |
-| `redirect` | `{ url: string }` | ขอให้ SDK เปลี่ยนหน้าหลัก (BYOK ไปหน้าของ provider หรือ `redirectUrl` ของร้านตอนจบ) |
+| `redirect` | `{ url: string }` | ขอให้ SDK เปลี่ยนหน้าหลัก (ไปหน้าของ provider เมื่อเปิด popup ไม่ได้ หรือ `redirectUrl` ของร้านตอนจบ) ปกติ frame เปิดหน้าของ provider ใน popup เอง ไม่ส่ง message นี้ (adr/0045 ของ repo ohnpay) |
 
 ### 5.3 SDK → Frame
 ไม่มีใน v1 ค่าที่ frame ต้องรู้ (`parent`, `locale`) ส่งทาง query string ส่วน `parent` server ตรวจกับ Allowed origins และ `frame-ancestors` บังคับอีกชั้น
@@ -214,7 +214,7 @@ interface OhnPayMessage<T extends string = string, D = unknown> {
    - BYOK: frame ส่ง URL หน้าของ OhnPay ที่พาต่อไปหน้าของ provider
    - จบ Order แล้วร้านตั้ง `redirectUrl` ไว้: frame ส่ง `{checkoutOrigin}/p/{transactionId}` แล้วหน้า `/p/` พาไป `redirectTo` เอง frame จึงไม่ต้องส่ง URL ของร้านให้ SDK
 4. Message ที่ `version` ไม่รู้จัก หรือ `type` ไม่รู้จัก → ทิ้งเงียบ ๆ (เพื่อ forward-compat)
-5. iframe ใช้ `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` **ไม่ใส่** `allow-top-navigation` และใส่ `allow="clipboard-write"` *(ต้องทดสอบว่าอัปโหลดรูปจากกล้อง/แกลเลอรีบนมือถือได้ ดู §10)*
+5. iframe ใช้ `sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"` **ไม่ใส่** `allow-top-navigation` (`allow-popups-to-escape-sandbox` ให้หน้าของ provider ใน popup ทำงานนอก sandbox ได้ ซึ่งฟอร์มบัตรและ 3-D Secure ต้องใช้ frame เปิด popup ได้แค่หน้าของ origin ตัวเอง) และใส่ `allow="clipboard-write"` *(ต้องทดสอบว่าอัปโหลดรูปจากกล้อง/แกลเลอรีบนมือถือได้ ดู §10)*
 6. ข้อมูลใน `status` ใช้แสดงผลเท่านั้น ไม่มียอดเงินหรือข้อมูลผู้โอน
 
 ---
@@ -230,7 +230,8 @@ interface OhnPayMessage<T extends string = string, D = unknown> {
 - Staging: `checkout-uat.ohnpay.com`, `sandbox-checkout-uat.ohnpay.com` (ใช้แล้วตั้งแต่ 2026-11-29) และ `buy-uat`, `sandbox-buy-uat`
 
 ### 6.2 Route embed
-- URL: `https://checkout.ohnpay.com/e/{transactionId}?parent={hostOrigin}&locale=th&mode=modal` (`mode` ไม่มี = `inline`)
+- URL: `https://checkout.ohnpay.com/e/{transactionId}?parent={hostOrigin}&locale=th&mode=modal&popup=1` (`mode` ไม่มี = `inline`)
+- `popup=1`: iframe มี `allow-popups-to-escape-sandbox` frame จึงเปิดหน้าของ provider ใน popup ได้ (`/p/{transactionId}/provider`) ไม่มี (SDK เก่า) หรือ browser บล็อก popup → frame ส่ง `redirect` แบบเดิม ดู adr/0045 ของ repo ohnpay
 - แยกจาก `/p/` เพื่อให้หน้าเต็มยังมีกฎเข้มเหมือนเดิม (CSP, `X-Frame-Options`)
 - ไม่มี header/footer, พื้นหลังโปร่งใส, ห้ามเปลี่ยนหน้าเอง ต้องส่ง `redirect` ให้ SDK
 - ตอนโหลด server อ่าน Allowed origins ของร้านเจ้าของ Order แล้ว
@@ -421,7 +422,9 @@ ohnpay-sdk/
 - [ ] ฝังจากโดเมนที่ไม่ได้ลงทะเบียน → ไม่แสดงหน้า และ SDK แจ้ง error
 - [ ] Safari (macOS และ iOS) กับ cookie แบบ Partitioned และ fallback `needs_redirect`
 - [ ] มือถือ: สลับไปแอปธนาคารแล้วกลับมา (มีหรือไม่มี tab reload ก็ได้), อัปโหลดสลิปจากแกลเลอรีและกล้องบน iOS Safari กับ Android Chrome
-- [ ] BYOK: inline → redirect → provider → `redirectUrl` → backend ยืนยันได้
+- [ ] BYOK: inline → popup → provider → popup ปิดเอง → `onStatus('PAID')` บนหน้าร้าน → backend ยืนยันได้
+- [ ] BYOK เมื่อ popup ถูกบล็อก: inline → redirect → provider → `redirectUrl` → backend ยืนยันได้
+- [ ] popup บนมือถือ: Safari iOS (เปิดเป็นแท็บใหม่), in-app browser ของ LINE และ Facebook, เด้งไปแอปธนาคารแล้วกลับมาที่แท็บของ popup
 
 ---
 

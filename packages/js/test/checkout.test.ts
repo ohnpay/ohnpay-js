@@ -45,8 +45,10 @@ describe("inline", () => {
   test("embeds /e/ with this page as parent and a locked-down sandbox", () => {
     const { iframe } = inline();
 
-    expect(iframe.src).toBe(`https://checkout.ohnpay.com/e/${TXN}?parent=${encodeURIComponent(HOST_ORIGIN)}&locale=th&mode=inline`);
-    expect(iframe.getAttribute("sandbox")).toBe("allow-scripts allow-same-origin allow-forms allow-popups");
+    expect(iframe.src).toBe(`https://checkout.ohnpay.com/e/${TXN}?parent=${encodeURIComponent(HOST_ORIGIN)}&locale=th&mode=inline&popup=1`);
+    expect(iframe.getAttribute("sandbox")).toBe(
+      "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox",
+    );
     expect(iframe.getAttribute("sandbox")).not.toContain("top-navigation");
   });
 
