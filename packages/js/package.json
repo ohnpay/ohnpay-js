@@ -1,6 +1,6 @@
 {
   "name": "@ohnpay/js",
-  "version": "0.1.0-rc.4",
+  "version": "0.1.0-rc.5",
   "description": "Ohnpay checkout in the browser: inline, modal or redirect. Loads the core from js.ohnpay.com.",
   "license": "MIT",
   "homepage": "https://github.com/sirilerklab/ohnpay-sdk/tree/main/packages/js#readme",
