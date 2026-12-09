@@ -105,6 +105,35 @@ export interface CreateOrderParams {
   paymentMethods?: (PayOption | LegacyPaymentMethod)[];
 }
 
+/**
+ * What `POST /v1/orders` accepts right now for the store: `GET /v1/pay-options`.
+ * Ohnpay reads it from the same rules order creation applies, so an Order within
+ * it is not refused on `paymentMethods` or `amount`.
+ */
+export interface StorePayOptions {
+  /** `false` while the store is closed or not opened yet: `orders.create` gets `409 MERCHANT_CLOSED`. */
+  acceptingOrders: boolean;
+  limits: TotalAmountLimits;
+  /** Each Pay option the store can take now, in a fixed order. Empty when it can take none. */
+  payOptions: AvailablePayOption[];
+  [field: string]: unknown;
+}
+
+/** The smallest and largest `totalAmount` (`amount + fee`) an Order of the store may have. */
+export interface TotalAmountLimits {
+  minTotalAmount: Amount;
+  maxTotalAmount: Amount;
+  [field: string]: unknown;
+}
+
+/** One Pay option the store can take now. Skip an `option` you do not know. */
+export interface AvailablePayOption {
+  option: PayOption;
+  /** Pay options `paymentMethods` must also hold when it asks for this one: `TRUEMONEY_WALLET` needs `SLIP`. */
+  requires: PayOption[];
+  [field: string]: unknown;
+}
+
 /** What `POST /v1/orders` returns: enough to send the customer to pay. */
 export interface CreatedOrder {
   transactionId: string;

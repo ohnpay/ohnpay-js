@@ -208,6 +208,71 @@ describe("orders", () => {
   });
 });
 
+describe("payOptions", () => {
+  const storePayOptions = {
+    acceptingOrders: true,
+    limits: {
+      minTotalAmount: "0.01",
+      maxTotalAmount: "49999.99",
+    },
+    payOptions: [
+      { option: "SLIP", requires: [] },
+      { option: "TRUEMONEY_WALLET", requires: ["SLIP"] },
+      { option: "CARD", requires: [] },
+    ],
+  };
+
+  test("reads GET /v1/pay-options, signed, with an empty body", async () => {
+    const fake = fakeFetch(ok(storePayOptions));
+
+    const answer = await client(fake.fetch).payOptions.list();
+
+    const request = fake.requests[0]!;
+    expect(`${request.method} ${request.url.pathname}`).toBe("GET /v1/pay-options");
+    expect(request.body).toBe("");
+    expect(request.headers.get("x-signature")).toBe(serverSignature(SECRET, request));
+    expect(answer).toEqual(storePayOptions);
+  });
+
+  test("keeps fields and Pay options this SDK does not know", async () => {
+    const future = {
+      ...storePayOptions,
+      openingSoon: true,
+      payOptions: [{ option: "CRYPTO_QR", requires: [], minTotalAmount: "100.00" }],
+    };
+    const fake = fakeFetch(ok(future));
+
+    expect(await client(fake.fetch).payOptions.list()).toEqual(future);
+  });
+
+  test("builds paymentMethods from the answer for orders.create", async () => {
+    const fake = fakeFetch(ok(storePayOptions), ok(createdOrder, 201));
+    const ohnpay = client(fake.fetch);
+
+    const { payOptions } = await ohnpay.payOptions.list();
+    const wanted = ["TRUEMONEY_WALLET", "PROMPTPAY_QR"];
+    const paymentMethods = payOptions
+      .filter((entry) => wanted.includes(entry.option))
+      .flatMap((entry) => [...entry.requires, entry.option]);
+    await ohnpay.orders.create({
+      orderId: "A001",
+      amount: "500.00",
+      paymentMethods,
+    });
+
+    expect(JSON.parse(fake.requests[1]!.body)).toMatchObject({
+      paymentMethods: ["SLIP", "TRUEMONEY_WALLET"],
+    });
+  });
+
+  test("retries a 5xx like any other GET", async () => {
+    const fake = fakeFetch(fail(503, "INTERNAL_ERROR"), ok(storePayOptions));
+
+    expect(await client(fake.fetch).payOptions.list()).toEqual(storePayOptions);
+    expect(fake.requests).toHaveLength(2);
+  });
+});
+
 describe("errors", () => {
   test("maps the error envelope", async () => {
     const fake = fakeFetch(fail(404, "ORDER_NOT_FOUND"));

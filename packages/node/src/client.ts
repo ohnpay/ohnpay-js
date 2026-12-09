@@ -1,6 +1,7 @@
 import { OhnPayInvalidRequestError } from "./errors.ts";
 import { HttpClient } from "./http.ts";
 import { Orders } from "./orders.ts";
+import { PayOptions } from "./pay-options.ts";
 import { Webhooks } from "./webhooks.ts";
 
 /** Options of `new OhnPay()`. */
@@ -40,6 +41,7 @@ const DEFAULT_MAX_RETRIES = 2;
  */
 export class OhnPay {
   readonly orders: Orders;
+  readonly payOptions: PayOptions;
   readonly webhooks: Webhooks;
 
   constructor(options: OhnPayOptions) {
@@ -56,6 +58,7 @@ export class OhnPay {
     });
 
     this.orders = new Orders(http);
+    this.payOptions = new PayOptions(http);
     this.webhooks = new Webhooks();
   }
 }

@@ -50,7 +50,21 @@ if (current.status === "PAID" && current.totalAmount === "500.00") {
 | `TRUEMONEY_WALLET` | Pays from a TrueMoney Wallet. Confirmed automatically. Must be sent with `SLIP` |
 | `CARD`, `CARD_INSTALLMENTS`, `E_WALLET`, `MOBILE_BANKING`, `BUY_NOW_PAY_LATER` | Pays on the page of a provider the merchant connected, which shows only the options the Order asks for |
 
-An option the merchant cannot take yet throws `OhnPayAPIError` with `code` `VALIDATION_ERROR`. The old values `BANK_SLIP`, `BEAM_CHECKOUT` and `FEELFREEPAY_QR` still work but are deprecated. A paid Order has `payment.payOption` (how the customer paid) and `payment.method` (who verified it).
+An option the merchant cannot take yet throws `OhnPayAPIError` with `code` `VALIDATION_ERROR`. To avoid that, ask first with `payOptions.list()` and build `paymentMethods` from the answer instead of a fixed list:
+
+```ts
+const { acceptingOrders, limits, payOptions } = await ohnpay.payOptions.list();
+// acceptingOrders: false while the store is closed: orders.create throws MERCHANT_CLOSED
+// limits: { minTotalAmount: "0.01", maxTotalAmount: "49999.99" }
+// payOptions: [{ option: "SLIP", requires: [] }, { option: "TRUEMONEY_WALLET", requires: ["SLIP"] }, ...]
+
+const wanted = ["PROMPTPAY_QR", "TRUEMONEY_WALLET"];
+const paymentMethods = payOptions
+  .filter((entry) => wanted.includes(entry.option))
+  .flatMap((entry) => [...entry.requires, entry.option]);
+```
+
+The answer changes when the merchant edits accounts or providers in the Dashboard, so read it again rather than storing it for good; caching it for a few minutes is fine. Skip any `option` you do not know: new ones may appear without a new API version. The old values `BANK_SLIP`, `BEAM_CHECKOUT` and `FEELFREEPAY_QR` still work but are deprecated. A paid Order has `payment.payOption` (how the customer paid) and `payment.method` (who verified it).
 
 ## Refunds
 
@@ -115,6 +129,7 @@ export async function POST(request: Request) {
 | `orders.refunds.create(transactionId, { amount, paymentReference? }, { idempotencyKey? })` | `POST /v1/orders/{transactionId}/refunds` |
 | `orders.webhooks.list(transactionId)` | `GET /v1/orders/{transactionId}/webhooks` |
 | `orders.webhooks.resend(transactionId)` | `POST /v1/orders/{transactionId}/webhooks/resend` |
+| `payOptions.list()` | `GET /v1/pay-options` |
 
 ## Errors
 

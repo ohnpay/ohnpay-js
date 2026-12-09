@@ -25,6 +25,7 @@ export { signRequest, type SignedParts } from "./http.ts";
 export { importHmacKey } from "./crypto.ts";
 export { isAmount } from "./money.ts";
 export { Orders, OrderRefunds, OrderWebhooks } from "./orders.ts";
+export { PayOptions } from "./pay-options.ts";
 export {
   verifyWebhook,
   Webhooks,
