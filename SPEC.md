@@ -332,6 +332,10 @@ const refund = await ohnpay.orders.refunds.create(
 );
 // → 202 { refundId: 'rfd_…', status: 'PENDING', amount, currency, provider, reference, paymentReference, failureCode, createdAt, refundedAt }
 
+const available = await ohnpay.payOptions.list();
+// → { acceptingOrders: true, limits: { minTotalAmount: '0.01', maxTotalAmount: '49999.99' },
+//     payOptions: [{ option: 'SLIP', requires: [] }, { option: 'TRUEMONEY_WALLET', requires: ['SLIP'] }] }
+
 const event = await ohnpay.webhooks.verify(rawBody, request.headers.get('x-ohnpay-signature'), webhookSecret);
 // → { eventId, type: 'order.paid' | 'order.review' | 'order.expired' | 'order.cancelled' | 'order.refunded', mode: 'live' | 'test', createdAt, data: { order } }
 // ลายเซ็นผิด / t ห่างเกิน 5 นาที → throw OhnPaySignatureError
@@ -344,6 +348,7 @@ const event = await ohnpay.webhooks.verify(rawBody, request.headers.get('x-ohnpa
 - SDK serialize body ครั้งเดียว แล้วใช้ string เดียวกันทั้งลงชื่อและส่ง
 - ยอดเงินรับและคืนเป็น string `"1500.00"` เท่านั้น SDK ตรวจรูปแบบ ไม่ปัดเศษให้
 - `paymentMethods` เป็น Pay option (adr/0039 ของ repo ohnpay): `SLIP`, `PROMPTPAY_QR`, `TRUEMONEY_WALLET`, `CARD`, `CARD_INSTALLMENTS`, `E_WALLET`, `MOBILE_BANKING`, `BUY_NOW_PAY_LATER` บอกสิ่งที่ลูกค้าทำ ไม่ใช่ provider ค่าเดิม `BANK_SLIP`, `BEAM_CHECKOUT`, `FEELFREEPAY_QR` ยังรับแต่ type ติด `@deprecated` ส่วน `payment.method` ยังบอกว่าใครยืนยัน และ `payment.payOption` บอก Pay option ที่จ่ายจริง
+- `payOptions.list()` เรียก `GET /v1/pay-options` บอกว่า `orders.create` ของร้านรับอะไรได้ตอนนี้: `acceptingOrders` (`false` = ร้านปิดหรือยังไม่เปิด จะได้ `MERCHANT_CLOSED`), `limits` ของ `totalAmount` และ `payOptions` แต่ละตัวพร้อม `requires` ที่ต้องส่งคู่กัน (`TRUEMONEY_WALLET` ต้องมี `SLIP`) ไม่บอก provider type ต้องรับ field และ `option` ที่ไม่รู้จักได้ ร้านควรสร้าง `paymentMethods` จากคำตอบนี้แทนการเขียนรายการไว้ตายตัว
 - แนะนำให้ใส่ `redirectUrl` ทุกครั้ง ถึงจะใช้โหมด inline (BYOK อาจต้อง redirect) ลูกค้าจะกลับมาที่ `{redirectUrl}?transactionId=…&orderId=…` โดยไม่มีผลลัพธ์ใน URL
 - Retry อัตโนมัติเฉพาะ network error / 5xx / `429 RATE_LIMITED` (เคารพ `Retry-After`) และเฉพาะ `GET`, `POST /orders` (idempotent ด้วย `orderId` + body เดิม) และ `POST /orders/{transactionId}/refunds` (idempotent ด้วย `Idempotency-Key` + body เดิม ใช้ key เดิมทุกครั้งที่ retry) ลงชื่อใหม่ทุกครั้งที่ retry เพราะ timestamp เปลี่ยน `429 REFUND_LIMIT_EXCEEDED` ไม่ retry เอง
 - Error มาจาก envelope `{ success: false, error: { code, message, requestId } }` เป็นคลาส: `OhnPayAPIError { status, code, requestId, details }`, `OhnPayAuthenticationError` (`401`), `OhnPayPermissionError` (`403` เช่น `REFUNDS_NOT_ALLOWED`), `OhnPayConflictError` (`409` เช่น `IDEMPOTENCY_KEY_CONFLICT`), `OhnPayRateLimitError` (`429`), `OhnPayRefundLimitError` (`429 REFUND_LIMIT_EXCEEDED` เป็น subclass ของ `OhnPayRateLimitError`), `OhnPaySignatureError` (webhook)
