@@ -90,6 +90,19 @@ current.refundedAmount; // "200.00", compare with current.payment.paidAmount
 
 `Idempotency-Key` is required. The same key with the same body returns the same Refund, so retrying never refunds twice. The same key with a different body throws `OhnPayConflictError` (`IDEMPOTENCY_KEY_CONFLICT`). If you leave `idempotencyKey` out, the SDK makes one with `crypto.randomUUID()`. That key only covers the SDK's own retries of this one call, so pass your own key if your code might send the same refund again.
 
+## Receipts
+
+When the store turns on receipts in the Merchant portal, it issues its own receipt to the customer through Ohnpay for each `PAID` Order. The Order then carries it as `receipt`:
+
+```ts
+const order = await ohnpay.orders.retrieve(transactionId);
+order.receipt; // { number: "RC-2026-000001", url: "https://api.ohnpay.com/receipts/…pdf?expires=…&signature=…" }
+```
+
+- `receipt` is `null` while the receipt is being issued (usually a few seconds), when receipts are off, and for an Order that is not paid. Responses from before receipts have no `receipt` field; treat that like `null`.
+- `url` opens the PDF without an API key and works for 30 days. Ohnpay signs a new link on every Order read and every webhook Delivery, so fetch the Order again when you need a link. Do not store it or build your own. It is `null` when Ohnpay cannot sign links for that mode.
+- `order.paid` waits up to 2 minutes for the receipt. If it is not ready by then, the Event has `receipt: null`; read it later with `orders.retrieve()`. Retries and resends carry the current receipt, so after the store reissues one in the Merchant portal you get the new number.
+
 ## Webhooks
 
 ```ts

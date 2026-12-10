@@ -162,6 +162,24 @@ export interface Payment {
   [field: string]: unknown;
 }
 
+/**
+ * A receipt the store issued to its Customer through Ohnpay, in the store's own
+ * name. Ohnpay only makes the document; the money went to the store's account.
+ */
+export interface OrderReceipt {
+  /** The store's receipt number, `<prefix>-<year>-<6 digits>`, e.g. `RC-2026-000001`. */
+  number: string;
+  /**
+   * A signed link to the PDF that needs no API key and works for 30 days from
+   * when you got it. Ohnpay signs a new one on every Order read and every
+   * webhook Delivery, so fetch the Order again for a fresh link rather than
+   * storing this one or building your own. `null` when Ohnpay cannot sign
+   * links for this mode.
+   */
+  url: string | null;
+  [field: string]: unknown;
+}
+
 /** The full Order object, as `GET /v1/orders/…` and webhooks return it. */
 export interface Order {
   transactionId: string;
@@ -194,6 +212,14 @@ export interface Order {
    * refunded duplicate or late payment is listed in `refunds` but not counted here.
    */
   refundedAmount: Amount;
+  /**
+   * The store's receipt for this Order once it is `PAID` and the store turned
+   * receipts on. `null` while it is being issued (usually seconds), when
+   * receipts are off, or for an Order that is not paid; after a reissue in the
+   * Merchant portal it is the new receipt. Missing from older responses: treat
+   * that like `null`.
+   */
+  receipt?: OrderReceipt | null;
   createdAt: string;
   expiresAt: string;
   paidAt: string | null;
@@ -303,7 +329,13 @@ export interface WebhookEvent {
   mode: Mode;
   createdAt: string;
   data: {
-    /** The Order as it was when the Event happened, not when it was sent. */
+    /**
+     * The Order as it was when the Event happened, not when it was sent. The
+     * exception is `receipt`, filled in at each Delivery so its link works and
+     * names the current receipt. `order.paid` waits up to 2 minutes for the
+     * receipt, then is sent with `receipt: null`; read it later with
+     * `orders.retrieve`.
+     */
     order: Order;
     [field: string]: unknown;
   };

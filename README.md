@@ -190,6 +190,8 @@ For a store that works end to end, see [`examples/html`](examples/html). How to 
 
 A refund never changes the status: a refunded Order stays `PAID`. When a refund through the store's own Payment provider succeeds, Ohnpay sends `order.refunded` with the Order's `refunds` and `refundedAmount`. The server can ask for a refund with `orders.refunds.create()` once the Owner turns refunds on for that API key in the Merchant portal and sets a daily limit. Only payments made through a connected provider on a channel it refunds by API can be refunded, never a transfer slip. See [`packages/node`](packages/node#refunds).
 
+When the store turns on receipts in the Merchant portal, a `PAID` Order also carries `receipt` (`{ number, url }`, or `null` until it is issued): the store's own receipt to the customer, issued through Ohnpay. `url` is a signed link that expires after 30 days, so read the Order again for a fresh one instead of storing it. See [`packages/node`](packages/node#receipts).
+
 Set the transfer deadline with `expiresIn`, from 60 to 86400 seconds (default 900). A customer who transferred in time can still attach a slip for another 10 minutes, the Grace period.
 
 ## Display modes
