@@ -1,5 +1,6 @@
 /**
- * Types of the Merchant API (Spec v2, `docs/04-api.md` of the ohnpay repo).
+ * Types of the Merchant API (Spec v2, `docs/04-api.md` of the ohnpay repo) and
+ * of the OAuth flow developer Apps use to reach it.
  *
  * Ohnpay adds fields, enum values and event types without a new API version,
  * so every enum here also accepts an unknown string and every object may carry
@@ -320,27 +321,87 @@ export type WebhookEventType = Open<
   "order.review" | "order.paid" | "order.expired" | "order.cancelled" | "order.refunded"
 >;
 
-/** A webhook Event after its signature checks out. */
-export interface WebhookEvent {
+/** Fields every webhook Event has, whoever receives it. */
+interface WebhookEventBase {
   /** Same on retries and resends: dedupe on it. */
   eventId: string;
-  type: WebhookEventType;
-  /** Mode of the Order. Check it when one endpoint takes both modes. */
+  /** Mode of the Order or App connection. Check it when one endpoint takes both modes. */
   mode: Mode;
   createdAt: string;
-  data: {
-    /**
-     * The Order as it was when the Event happened, not when it was sent. The
-     * exception is `receipt`, filled in at each Delivery so its link works and
-     * names the current receipt. `order.paid` waits up to 2 minutes for the
-     * receipt, then is sent with `receipt: null`; read it later with
-     * `orders.retrieve`.
-     */
-    order: Order;
-    [field: string]: unknown;
-  };
   [field: string]: unknown;
 }
+
+/** `data` of an Order Event. */
+export interface OrderEventData {
+  /**
+   * The Order as it was when the Event happened, not when it was sent. The
+   * exception is `receipt`, filled in at each Delivery so its link works and
+   * names the current receipt. `order.paid` waits up to 2 minutes for the
+   * receipt, then is sent with `receipt: null`; read it later with
+   * `orders.retrieve`.
+   */
+  order: Order;
+  [field: string]: unknown;
+}
+
+/** A webhook Event to the store's own endpoint, after its signature checks out. */
+export interface WebhookEvent extends WebhookEventBase {
+  type: WebhookEventType;
+  data: OrderEventData;
+}
+
+/**
+ * Type of an Order Event to an App's webhook. Any `order.…` type counts, so a
+ * new one still narrows apart from `app_connection.revoked`.
+ */
+export type OrderWebhookEventType =
+  | "order.review"
+  | "order.paid"
+  | "order.expired"
+  | "order.cancelled"
+  | "order.refunded"
+  | (`order.${string}` & {});
+
+/**
+ * An Event of an Order the App created, sent to the App's webhook because the
+ * store granted `webhooks:receive`. The body is what the store gets, plus
+ * `merchantId` and `appConnectionId`: one App webhook secret covers every store,
+ * so these signed fields tell the stores apart.
+ */
+export interface AppOrderWebhookEvent extends WebhookEventBase {
+  type: OrderWebhookEventType;
+  /** The store the Order belongs to. */
+  merchantId: string;
+  /** The App connection that created the Order. */
+  appConnectionId: string;
+  data: OrderEventData;
+}
+
+/** The App connection a store revoked. */
+export interface RevokedAppConnection {
+  appConnectionId: string;
+  merchantId: string;
+  revokedAt: string;
+  [field: string]: unknown;
+}
+
+/**
+ * The store revoked the App connection: its tokens no longer work. Sent to the
+ * App's webhook whatever scopes the store granted. Stop calling for this store
+ * and drop its tokens; the Owner connects again to undo it.
+ */
+export interface AppConnectionRevokedEvent extends WebhookEventBase {
+  type: "app_connection.revoked";
+  merchantId: string;
+  appConnectionId: string;
+  data: {
+    appConnection: RevokedAppConnection;
+    [field: string]: unknown;
+  };
+}
+
+/** A webhook Event to an App's webhook, after its signature checks out. Narrow it on `type`. */
+export type AppWebhookEvent = AppOrderWebhookEvent | AppConnectionRevokedEvent;
 
 /** Error codes of the Merchant API. */
 export type ApiErrorCode = Open<
@@ -357,5 +418,53 @@ export type ApiErrorCode = Open<
   | "REFUNDS_NOT_ALLOWED"
   | "IDEMPOTENCY_KEY_CONFLICT"
   | "REFUND_LIMIT_EXCEEDED"
+  | "INVALID_TOKEN"
+  | "INSUFFICIENT_SCOPE"
   | "INTERNAL_ERROR"
 >;
+
+/**
+ * What an App may do for a store, as it asks on the consent page:
+ *
+ * - `orders:write`: `orders.create`, `payOptions.list`, `orders.cancel`.
+ * - `orders:read`: `orders.retrieve`, `orders.retrieveByOrderId`, `orders.webhooks.list`.
+ * - `webhooks:receive`: the App's webhook gets Events of the Orders it created at
+ *   this store; with `orders:read`, also `orders.webhooks.resend`. The Owner may
+ *   untick it, so check `scopes` of the tokens.
+ * - `offline_access`: a refresh token. Always ask for it: without one the App
+ *   must send the Owner through the consent page again every 15 minutes.
+ */
+export type OAuthScope = Open<"orders:write" | "orders:read" | "webhooks:receive" | "offline_access">;
+
+/** OAuth error codes (RFC 6749), plus `invalid_state` from the SDK's own `state` check. */
+export type OAuthErrorCode = Open<
+  | "invalid_state"
+  | "invalid_request"
+  | "invalid_client"
+  | "invalid_grant"
+  | "invalid_scope"
+  | "unauthorized_client"
+  | "unsupported_grant_type"
+  | "access_denied"
+  | "server_error"
+  | "temporarily_unavailable"
+>;
+
+/** Tokens of one App connection: one store, one mode. */
+export interface OAuthTokens {
+  /** Send it as `accessToken` to `new OhnPay()`. Works for 15 minutes. */
+  accessToken: string;
+  /**
+   * Gets the next tokens with `oauth.refresh`. Each one works once: save the new
+   * one every time. `null` when the store did not grant `offline_access`.
+   */
+  refreshToken: string | null;
+  /** `bearer`. */
+  tokenType: string;
+  /** Seconds the access token works for, counted from when it was issued. */
+  expiresIn: number;
+  /** When the access token stops working, by this server's clock, taken before the request was sent. */
+  expiresAt: string;
+  /** Scopes the store granted, which may be fewer than the App asked for. */
+  scopes: OAuthScope[];
+}

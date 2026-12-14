@@ -1,6 +1,6 @@
 import { constantTimeEqual, hmacHex, importHmacKey } from "./crypto.ts";
 import { OhnPaySignatureError } from "./errors.ts";
-import type { Mode, WebhookEvent } from "./types.ts";
+import type { AppWebhookEvent, Mode, WebhookEvent } from "./types.ts";
 
 /** Body of a webhook exactly as received: text or bytes, never parsed JSON. */
 export type RawBody = string | Uint8Array | ArrayBuffer;
@@ -69,7 +69,33 @@ export async function verifyWebhook(
   return event;
 }
 
-/** `ohnpay.webhooks`: the same check as `verifyWebhook`, for callers who already hold a client. */
+/**
+ * `verifyWebhook` for a developer App's own webhook: the same check with the
+ * App's webhook secret of the mode (from developer.ohnpay.com), typed for what
+ * an App receives. Every Event to an App carries `merchantId` and
+ * `appConnectionId`; one without them is refused, since it was not sent to an App.
+ *
+ * Narrow the result on `type`: `app_connection.revoked` has no Order.
+ */
+export async function verifyAppWebhook(
+  rawBody: RawBody,
+  signatureHeader: string | null | undefined,
+  appWebhookSecret: string,
+  options: VerifyWebhookOptions = {},
+): Promise<AppWebhookEvent> {
+  const event = await verifyWebhook(rawBody, signatureHeader, appWebhookSecret, options);
+
+  const forApp = typeof event.merchantId === "string" && typeof event.appConnectionId === "string";
+  if (!forApp) {
+    throw new OhnPaySignatureError(
+      "Webhook has no merchantId and appConnectionId, so it was not sent to an App: verify a store's webhook with verifyWebhook",
+    );
+  }
+
+  return event as unknown as AppWebhookEvent;
+}
+
+/** `ohnpay.webhooks`: the same checks as `verifyWebhook` and `verifyAppWebhook`, for callers who already hold a client. */
 export class Webhooks {
   /** See `verifyWebhook`. */
   verify(
@@ -79,6 +105,16 @@ export class Webhooks {
     options?: VerifyWebhookOptions,
   ): Promise<WebhookEvent> {
     return verifyWebhook(rawBody, signatureHeader, webhookSecret, options);
+  }
+
+  /** See `verifyAppWebhook`. */
+  verifyApp(
+    rawBody: RawBody,
+    signatureHeader: string | null | undefined,
+    appWebhookSecret: string,
+    options?: VerifyWebhookOptions,
+  ): Promise<AppWebhookEvent> {
+    return verifyAppWebhook(rawBody, signatureHeader, appWebhookSecret, options);
   }
 }
 
