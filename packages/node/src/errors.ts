@@ -1,4 +1,4 @@
-import type { ApiErrorCode } from "./types.ts";
+import type { ApiErrorCode, OAuthErrorCode } from "./types.ts";
 
 /** Base class of every error this SDK throws, so one `instanceof` catches them all. */
 export class OhnPayError extends Error {
@@ -41,15 +41,20 @@ export class OhnPayAPIError extends OhnPayError {
 }
 
 /**
- * `401 INVALID_SIGNATURE`. The API does not say which part is wrong: the API key,
- * the secret key, a key of the other mode, or a clock more than 5 minutes off.
+ * `401`. With an API key the code is `INVALID_SIGNATURE`, and the API does not
+ * say which part is wrong: the API key, the secret key, a key of the other mode,
+ * or a clock more than 5 minutes off. With an App's access token it is
+ * `INVALID_TOKEN`, whatever the reason: expired, revoked by the store, the App
+ * suspended, or a token of the other mode.
  */
 export class OhnPayAuthenticationError extends OhnPayAPIError {}
 
 /**
- * `403`: the API key may not do this. For `orders.refunds.create` the code is
- * `REFUNDS_NOT_ALLOWED`: the Owner has not turned refunds on for this key in the
- * Merchant portal, or the key is a Partner's, which never refunds for a store.
+ * `403`: the caller may not do this. For `orders.refunds.create` with an API key
+ * the code is `REFUNDS_NOT_ALLOWED`: the Owner has not turned refunds on for this
+ * key in the Merchant portal, or the key is a Partner's, which never refunds for
+ * a store. With an App's access token it is `INSUFFICIENT_SCOPE`: the store did
+ * not grant a scope this call needs, or no scope allows it (refunds, review).
  */
 export class OhnPayPermissionError extends OhnPayAPIError {}
 
@@ -80,3 +85,35 @@ export class OhnPayRefundLimitError extends OhnPayRateLimitError {}
 
 /** A webhook did not pass `webhooks.verify`. Answer it with 400 and do not act on it. */
 export class OhnPaySignatureError extends OhnPayError {}
+
+/** Details of an OAuth error, from the token endpoint or the redirect back to the App. */
+export interface OAuthErrorFields {
+  code: OAuthErrorCode;
+  /** `error_description` of the answer, for the developer, not the store. */
+  description: string | null;
+  /** HTTP status of the token endpoint; `null` for an error in the redirect back or found by the SDK. */
+  status: number | null;
+}
+
+/**
+ * The OAuth flow of an App failed. `code` is the OAuth error code:
+ *
+ * - `invalid_state`: the redirect back has no `state`, or not the one saved for
+ *   this browser, or none was saved. Never exchange the code: answer 400.
+ * - `access_denied`: the Owner declined, or the App cannot connect more stores.
+ * - `invalid_grant`: the code or refresh token is used, expired or revoked. For a
+ *   refresh token the store must connect the App again.
+ * - `invalid_client`: wrong Client ID or Client Secret, or those of the other mode.
+ */
+export class OhnPayOAuthError extends OhnPayError {
+  readonly code: OAuthErrorCode;
+  readonly description: string | null;
+  readonly status: number | null;
+
+  constructor(fields: OAuthErrorFields) {
+    super(fields.description === null ? fields.code : `${fields.code}: ${fields.description}`);
+    this.code = fields.code;
+    this.description = fields.description;
+    this.status = fields.status;
+  }
+}

@@ -1,6 +1,6 @@
 /**
- * HMAC-SHA256 on Web Crypto, so the same code runs on Node 18+, Bun, Deno and
- * Cloudflare Workers without `node:crypto`.
+ * HMAC-SHA256, SHA-256 and random values on Web Crypto, so the same code runs
+ * on Node 18+, Bun, Deno and Cloudflare Workers without `node:crypto`.
  */
 
 const encoder = new TextEncoder();
@@ -43,6 +43,30 @@ export function constantTimeEqual(a: string, b: string): boolean {
   }
 
   return difference === 0;
+}
+
+/** `byteCount` random bytes as base64url without padding: 32 bytes give 43 characters. */
+export function randomBase64Url(byteCount: number): string {
+  const bytes = new Uint8Array(byteCount);
+  crypto.getRandomValues(bytes);
+
+  return toBase64Url(bytes);
+}
+
+/** SHA-256 of `text` as base64url without padding: the PKCE `S256` challenge of a verifier (RFC 7636). */
+export async function sha256Base64Url(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(text));
+
+  return toBase64Url(new Uint8Array(digest));
+}
+
+function toBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 function toBytes(part: string | Uint8Array): Uint8Array {

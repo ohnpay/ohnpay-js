@@ -1,6 +1,6 @@
 # OhnPay Checkout SDK — SPEC (v1 draft)
 
-> สถานะ: **Draft** · อัปเดต 2026-11-27
+> สถานะ: **Draft** · อัปเดต 2026-12-14 (เพิ่ม OAuth ของ App ใน §8)
 > ที่มาและเหตุผลของการออกแบบอยู่ในโน้ต Obsidian `Projects/OhnPay/Checkout SDK.md`
 > เอกสารนี้กำหนดว่า **SDK v1 ต้องทำอะไรได้บ้าง** และสัญญา (contract) ระหว่าง SDK ↔ หน้า checkout ↔ API
 > สัญญาของ Merchant API มาจาก repo ohnpay (`docs/04-api.md`, Spec v2) SDK ห่อ API ที่มีอยู่แล้ว ไม่เพิ่ม endpoint ใหม่
@@ -23,7 +23,7 @@ v1 ใช้ทางเดียว: **server ของร้านสร้า
 | `@ohnpay/js` | core ฝั่ง browser ไม่มี framework: inline, modal, redirect |
 | `@ohnpay/react` | wrapper บาง ๆ สำหรับ React 18+ |
 | `@ohnpay/vue` | wrapper บาง ๆ สำหรับ Vue 3 |
-| `ohnpay` | Server SDK สำหรับ Node/Bun (TypeScript): ลงชื่อ request, orders, webhook verify |
+| `ohnpay` | Server SDK สำหรับ Node/Bun (TypeScript): ลงชื่อ request, orders, webhook verify และ OAuth ของ App (§8) |
 | `ohnpay.js` (IIFE) | build ของ `@ohnpay/js` สำหรับใส่ `<script>` ตรง ๆ โฮสต์ที่ `js.ohnpay.com/v1/` |
 
 ### ไม่อยู่ใน v1
@@ -56,6 +56,10 @@ v1 ใช้ทางเดียว: **server ของร้านสร้า
 | **Host page** | หน้าเว็บของร้านที่โหลด SDK |
 | **Checkout frame** | iframe `https://checkout.ohnpay.com/e/{transactionId}?parent=…` |
 | **Mode** | Live หรือ Sandbox แยกกันด้วยโดเมน (`checkout.` / `sandbox-checkout.`) SDK รู้จาก origin ของ `paymentUrl` |
+| **Developer** | User ที่สร้าง App ที่ `developer.ohnpay.com` |
+| **App** | OAuth client ของ Developer มี Client ID และ Client Secret แยกต่อโหมด ใช้ Merchant API แทนร้านที่อนุญาตแล้ว |
+| **App connection** | การที่ Owner อนุญาตให้ App หนึ่งทำงานกับร้านหนึ่งในโหมดหนึ่งด้วย scope ที่ระบุ token หนึ่งสายต่อหนึ่ง App connection |
+| **Access token** / **Refresh token** | token ของ App connection access token ส่งเป็น `Authorization: Bearer` อายุ 15 นาที refresh token ใช้ขอชุดใหม่และใช้ได้ครั้งเดียว |
 
 ---
 
@@ -362,6 +366,51 @@ const event = await ohnpay.webhooks.verify(rawBody, request.headers.get('x-ohnpa
 - Doc ต้องบอกว่าการ dedupe ด้วย `eventId` เป็นหน้าที่ของร้าน และก่อนส่งของควรยืนยันด้วย `orders.retrieve` อีกครั้ง
 - Event มี `mode` (`"live"` หรือ `"test"`) อยู่ใต้ลายเซ็น (adr/0030 ของ repo ohnpay) แต่ละโหมดมี webhook secret ของตัวเอง ร้านที่รับสองโหมดใน endpoint เดียวต้องตรวจด้วย secret ของโหมดนั้นและเช็ค `mode` ก่อนส่งของ `webhooks.verify` รับ `expectedMode` ได้ ถ้าไม่ตรงจะ throw `OhnPaySignatureError`
 
+### App ของ Developer (OAuth)
+
+adr/0058 ของ repo ohnpay: นักพัฒนาที่ดูแลระบบให้หลายร้าน (ปลั๊กอินร้านค้า, POS, ERP) สร้าง App ที่ `developer.ohnpay.com` ได้ Client ID และ Client Secret ต่อโหมด Owner ของร้านกดอนุญาตที่หน้ายินยอมของ Ohnpay แล้ว App ได้ token ของ App connection ใช้เรียก `/v1` ชุดเดิมแทนร้านนั้นด้วย `Authorization: Bearer` แทน API key ร้านไม่ต้องส่ง API key ให้ใคร
+
+```ts
+import OhnPay, { OhnPayOAuth, verifyAppWebhook } from 'ohnpay';
+
+const oauth = new OhnPayOAuth({
+  clientId: process.env.OHNPAY_CLIENT_ID!,
+  clientSecret: process.env.OHNPAY_CLIENT_SECRET!,
+  mode: 'test',                                          // 'live' | 'test' ใช้หนึ่ง instance ต่อโหมด
+  redirectUri: 'https://plugin.example/ohnpay/callback', // ตรงกับที่ลงทะเบียนทุกตัวอักษร
+});
+
+const { url, state, codeVerifier } = await oauth.authorizeUrl({
+  scopes: ['orders:write', 'orders:read', 'webhooks:receive', 'offline_access'],
+});
+// เก็บ state กับ codeVerifier ใน session ฝั่ง server แล้ว redirect ไป url
+
+const tokens = await oauth.exchangeCode(request.url, { state, codeVerifier }); // ตรวจ state ก่อน
+// → { accessToken, refreshToken: string | null, tokenType, expiresIn, expiresAt, scopes }
+const next = await oauth.refresh(tokens.refreshToken!);  // ต้องเก็บ next.refreshToken แทนตัวเดิมทุกครั้ง
+
+const ohnpay = new OhnPay({ accessToken: next.accessToken, mode: 'test' });
+await ohnpay.orders.create({ orderId: 'A001', amount: '500.00' });
+
+const event = await verifyAppWebhook(rawBody, request.headers.get('x-ohnpay-signature'), appWebhookSecret);
+// → AppOrderWebhookEvent (order.* + merchantId + appConnectionId) | AppConnectionRevokedEvent
+```
+
+ข้อกำหนด:
+- OAuth server: Live `https://auth.ohnpay.com` Sandbox `https://sandbox-auth.ohnpay.com` ที่ path `/oauth2/auth` และ `/oauth2/token` ส่ง `authBaseUrl` ทับได้ (Staging / dev) token ไม่มี prefix บอกโหมดแบบ API key `new OhnPay({ accessToken })` จึงต้องมี `mode` (หรือ `baseUrl`)
+- `authorizeUrl` สร้าง `state` และ code verifier ใหม่ทุกครั้งจาก `crypto.getRandomValues` 32 byte (base64url 43 ตัว) challenge เป็น `S256` เสมอ (server ไม่รับ `plain` และไม่ออก code ถ้าไม่มี PKCE) คืน `{ url, state, codeVerifier }` verifier ไม่อยู่ใน URL ร้านกำหนด `state` เองไม่ได้ ข้อมูลอื่นที่ต้องพาไปด้วยให้เก็บใน session คู่กับ `state`
+- `exchangeCode(callback, { state, codeVerifier })` ตรวจ `state` ก่อนอย่างอื่นแบบ constant-time รวมถึงตอนที่ redirect กลับมาพร้อม `error` ไม่มี `state` ฝั่งใดฝั่งหนึ่ง (เช่น session หมดอายุ) ถือว่าไม่ผ่าน ไม่ใช่ข้ามการตรวจ → throw `OhnPayOAuthError` code `invalid_state` โดยไม่เรียก server จากนั้น `error` ที่ส่งกลับมา (เช่น `access_denied` เมื่อ Owner ไม่อนุญาต) เป็น `OhnPayOAuthError` callback รับ URL เต็ม, path พร้อม query (`req.originalUrl`), `URLSearchParams` หรือ query ที่ parse แล้ว (`req.query` โดย parameter ที่ส่งซ้ำถูกทิ้ง)
+- client เป็น confidential แบบ `client_secret_basic` เท่านั้น: form-encode Client ID และ Client Secret ต่อด้วย `:` แล้ว base64 ใส่ `Authorization: Basic` ห้ามส่ง secret ใน body (server ตอบ `invalid_client`) `redirect_uri` ของการแลก code มาจาก option เดียวกับตอน authorize จึงตรงกันเสมอ ส่ง `redirect: "manual"` แบบเดียวกับ Merchant API
+- scope เฟส 1: `orders:write` (`orders.create`, `payOptions.list`, `orders.cancel`), `orders:read` (`orders.retrieve`, `orders.retrieveByOrderId`, `orders.webhooks.list`), `webhooks:receive` (Event ของ Order ที่ App สร้างไปที่ webhook ของ App และคู่กับ `orders:read` ใช้ `orders.webhooks.resend` ได้) และ `offline_access` (ได้ refresh token) Doc ต้องบอกให้ขอ `offline_access` เสมอ ร้านติ๊ก `webhooks:receive` ออกได้ที่หน้ายินยอม App ต้องดู `tokens.scopes` type ของ scope รับค่าที่ไม่รู้จักได้
+- access token อายุ 15 นาที (`expiresAt` คิดจากเวลาก่อนส่ง request จึงไม่ช้ากว่าของ server) refresh token หมุนทุกครั้งที่ใช้ ตัวเก่าใช้ไม่ได้ทันที และ**การใช้ refresh token ตัวเก่าซ้ำทำให้ server เพิกถอน token ทั้งสายของ App connection นั้น** ร้านต้องเชื่อม App ใหม่ Doc ต้องบอกชัดว่า **ต้องเก็บ refresh token ตัวใหม่ทุกครั้งก่อนใช้ access token ตัวใหม่** และ **ห้าม refresh connection เดียวกันพร้อมกัน** ให้ล็อกต่อ connection ข้าม process (เช่น `SELECT … FOR UPDATE`) แล้วอ่าน token อีกครั้งหลังได้ล็อก refresh token หมดอายุ 90 วันหลังออก
+- SDK ไม่ retry การเรียก token endpoint เลย เพราะ code และ refresh token ใช้ได้ครั้งเดียว การ retry หลังคำตอบหายคือการใช้ซ้ำ ใน process เดียวกัน `refresh()` ที่ใช้ token เดียวกันพร้อมกันได้ request เดียวกัน แต่ไม่กันข้าม process หลัง `OhnPayConnectionError` ลองใหม่ได้ครั้งเดียวด้วย token เดิม ถ้าได้ `invalid_grant` แปลว่าต้องเชื่อมใหม่
+- `new OhnPay({ accessToken, mode })` ส่ง `Authorization: Bearer` อย่างเดียว ไม่ส่ง `X-Api-Key`, `X-Timestamp`, `X-Signature` ส่งทั้ง `accessToken` และ `apiKey`/`secretKey` → throw ทันที (API ตอบ `401 INVALID_TOKEN` เมื่อได้ทั้งสองแบบ) token ต้องเป็น ASCII ที่มองเห็นได้และไม่มีช่องว่าง กฎ retry ของ Merchant API เหมือนเดิม `OhnPayOAuth` และ `OhnPay` ทั้งสองแบบ throw ถ้าถูกสร้างใน browser เพราะ Client Secret และ token ทำงานแทนร้านได้
+- error ของ token: `401 INVALID_TOKEN` (`OhnPayAuthenticationError`) เหมือนกันทุกเหตุ (หมดอายุ ถูกเพิกถอน App ถูกระงับ โหมดผิด ส่งพร้อม API key) และ 401 ที่ไม่มี envelope ได้ code `INVALID_TOKEN` แทน `INVALID_SIGNATURE` `403 INSUFFICIENT_SCOPE` (`OhnPayPermissionError`) คืนเงินและ review ไม่มี scope ใดใช้ได้ แต่ SDK ไม่กันฝั่ง client เพราะ scope อาจเพิ่มในเฟสหลัง
+- `OhnPayOAuthError { code, description, status }` code ตาม RFC 6749 (`invalid_grant`, `invalid_client`, `invalid_scope`, `access_denied`, `server_error`, …) บวก `invalid_state` ของ SDK และรับ code ที่ไม่รู้จักได้ `status` เป็น `null` เมื่อ error มาจาก redirect กลับหรือ SDK ตรวจเอง คำตอบที่ไม่มี `error` ได้ `server_error` (5xx) หรือ `invalid_request`
+- App เห็นเฉพาะ Order ที่ App connection ของตัวเองสร้าง Order อื่นของร้านตอบ `404 ORDER_NOT_FOUND` `orderId` unique ต่อ (ร้าน, ผู้สร้าง) App ส่ง `webhookUrl` ไม่ได้ (`400 VALIDATION_ERROR`)
+- webhook ของ App (PR 196 ของ repo ohnpay): URL และ secret หนึ่งชุดต่อ App ต่อโหมด body เหมือนที่ร้านได้บวก `merchantId` และ `appConnectionId` ระดับบนสุดใต้ลายเซ็น `app_connection.revoked` ส่งถึง App เสมอไม่ขึ้นกับ scope มี `data.appConnection: { appConnectionId, merchantId, revokedAt }` และไม่มี Order `verifyAppWebhook` (และ `webhooks.verifyApp`) ตรวจแบบเดียวกับ `verifyWebhook` แล้วปฏิเสธ Event ที่ไม่มีสอง field นั้น คืน `AppWebhookEvent` = `AppOrderWebhookEvent` (`type` เป็น `order.…` ใด ๆ) | `AppConnectionRevokedEvent` จึงแยกด้วย `type` ได้ใน TypeScript ส่วน `WebhookEvent` ของร้านไม่เปลี่ยน เพราะถ้าใส่ Event ที่ร้านไม่มีวันได้ลงไป โค้ดของร้านที่อ่าน `event.data.order` อยู่แล้วจะ compile ไม่ผ่าน
+- คำตอบของ token endpoint ไม่บอกว่าเป็นของร้านไหน ดู §12-Q13
+
 ### API ที่ Server SDK ใช้ (มีอยู่แล้วใน Merchant API)
 | Method | Path | SDK |
 |---|---|---|
@@ -373,8 +422,10 @@ const event = await ohnpay.webhooks.verify(rawBody, request.headers.get('x-ohnpa
 | `POST` | `/v1/orders/{transactionId}/refunds` | `orders.refunds.create` (adr/0044 ระยะ 3) |
 | `GET` | `/v1/orders/{transactionId}/webhooks` | `orders.webhooks.list` |
 | `POST` | `/v1/orders/{transactionId}/webhooks/resend` | `orders.webhooks.resend` |
+| `GET` | `https://auth.ohnpay.com/oauth2/auth` (เปิดใน browser ของ Owner) | `oauth.authorizeUrl` สร้าง URL |
+| `POST` | `https://auth.ohnpay.com/oauth2/token` | `oauth.exchangeCode` (`authorization_code`), `oauth.refresh` (`refresh_token`) |
 
-ไม่ต้องเพิ่ม endpoint ใหม่ฝั่ง OhnPay (`/refunds` มาจาก adr/0044 ของ repo ohnpay ไม่ได้เพิ่มเพื่อ SDK)
+ไม่ต้องเพิ่ม endpoint ใหม่ฝั่ง OhnPay (`/refunds` มาจาก adr/0044 ของ repo ohnpay และ OAuth server กับ Bearer ของ `/v1` มาจาก adr/0058 ไม่ได้เพิ่มเพื่อ SDK) Sandbox ใช้ `sandbox-auth.ohnpay.com`
 
 ---
 
@@ -414,6 +465,11 @@ ohnpay-sdk/
 - [ ] `X-Signature` ตรงกับตัวอย่างใน Spec v2 (มี body / ไม่มี body / มี query string)
 - [ ] `webhooks.verify` ถูกต้อง / ผิด / timestamp เก่า / header ผิดรูปแบบ
 - [ ] ยอดเงินที่ไม่ใช่ string 2 ตำแหน่ง → throw ก่อนยิง
+- [x] `oauth.authorizeUrl`: `state` และ verifier ใหม่ทุกครั้ง challenge = base64url(SHA-256(verifier)) verifier ไม่อยู่ใน URL
+- [x] `oauth.exchangeCode` ปฏิเสธ `state` ผิด / ไม่มี / ไม่ได้เก็บไว้ โดยไม่เรียก server และตรวจ `state` ก่อน `error`
+- [x] token request ใช้ `client_secret_basic` ไม่มี secret ใน body ไม่ retry และ `refresh()` พร้อมกันด้วย token เดียวกันได้ request เดียว
+- [x] client ที่มี `accessToken` ส่งแค่ Bearer ไม่มี header ของ API key และปฏิเสธ credential สองแบบพร้อมกัน
+- [x] `verifyAppWebhook` แยก `app_connection.revoked` ด้วย `type` ได้ และปฏิเสธ Event ของร้าน
 
 **E2E (`examples/` + pay-web จริงบน Sandbox หรือ dev):**
 - [ ] จ่ายสำเร็จ inline / modal บน html, Next.js (App Router) และ Nuxt 3
@@ -451,6 +507,7 @@ ohnpay-sdk/
 | Q7 | Build `.d.ts` ด้วย `tsc` หรือ tsup | ใช้ `bun build` + `tsc` ได้ดีทุก package แล้ว ยังไม่ต้องใช้ tsup |
 | Q11 | SDK ยอมรับ `paymentUrl` ของ `pay.ohnpay.com` เดิมด้วยไหม ช่วงที่ยังย้ายโดเมน | ไม่ยอม ย้ายโดเมนเสร็จแล้ว (Staging 2026-11-29) |
 | Q12 | browser ที่บล็อก cookie แบบ Partitioned มีมากแค่ไหน (โดยเฉพาะ Safari) | ทดสอบใน M2 ถ้าเยอะ ให้ modal บนมือถือใช้ redirect เป็นค่าเริ่มต้น |
+| Q13 | App รู้ได้อย่างไรว่า token ที่เพิ่งได้เป็นของร้านไหน คำตอบของ token endpoint ไม่มี `merchantId` หรือ `appConnectionId` และ `/v1` ไม่มี endpoint บอกตัวตน App จึงรู้สองค่านี้จาก Event แรกที่ webhook ของ App ได้เท่านั้น ร้านที่ไม่ให้ `webhooks:receive` App จะไม่รู้เลย และจับคู่ `app_connection.revoked` (ซึ่งมีแค่สองค่านี้) กับร้านในระบบของตัวเองไม่ได้ | ฝั่ง ohnpay ใส่สองค่านี้ในคำตอบของ token endpoint ถ้า OAuth server ทำได้ หรือมี endpoint ที่คืนค่าทั้งสองมากับ `store:read` (เฟส 2) ระหว่างนี้ doc ให้ App จับคู่ Event ด้วย `transactionId` ที่เก็บไว้ตอนสร้าง Order |
 
 ตัดสินแล้ว (2026-11-27):
 - ยอดเงินเป็น string ทศนิยม 2 ตำแหน่ง ตาม Spec v2 (เดิม Q2)

@@ -11,15 +11,28 @@ import {
 } from "./errors.ts";
 import { VERSION } from "./version.ts";
 
+/**
+ * How requests prove who sends them: the store's API key with HMAC, or an App's
+ * access token as `Authorization: Bearer`. Never both: the API refuses a
+ * request that carries both with `401 INVALID_TOKEN`.
+ */
+export type Credentials =
+  | { kind: "apiKey"; apiKey: string; secretKey: string }
+  | { kind: "accessToken"; accessToken: string };
+
 /** What the HTTP client needs; `OhnPay` fills in the defaults. */
 export interface HttpClientConfig {
-  apiKey: string;
-  secretKey: string;
+  credentials: Credentials;
   baseUrl: string;
   timeoutMs: number;
   maxRetries: number;
   fetch: typeof fetch;
 }
+
+/** Credentials ready for repeated requests: the secret key is imported once. */
+type Signer =
+  | { kind: "apiKey"; apiKey: string; key: HmacKey }
+  | { kind: "accessToken"; accessToken: string };
 
 /** One call to the Merchant API. */
 export interface ApiRequest {
@@ -65,11 +78,11 @@ export function signRequest(key: HmacKey, parts: SignedParts): Promise<string> {
 /** Signs, sends and retries Merchant API requests, and turns the envelope into data or an error. */
 export class HttpClient {
   readonly #config: HttpClientConfig;
-  readonly #key: HmacKey;
+  readonly #signer: Signer;
 
   constructor(config: HttpClientConfig) {
     this.#config = config;
-    this.#key = importHmacKey(config.secretKey);
+    this.#signer = signerFor(config.credentials);
   }
 
   /** Send a request and return `data` of a successful envelope. */
@@ -108,22 +121,11 @@ export class HttpClient {
     rawBody: string,
     extraHeaders: Record<string, string>,
   ): Promise<Outcome> {
-    // A new timestamp per attempt: a retry signs again instead of replaying an old signature.
-    const timestamp = Math.floor(Date.now() / 1000);
-    const signature = await signRequest(this.#key, {
-      timestamp,
-      method,
-      path: url.pathname + url.search,
-      rawBody,
-    });
-
     const headers: Record<string, string> = {
       ...extraHeaders,
       Accept: "application/json",
       "User-Agent": `ohnpay-node/${VERSION}`,
-      "X-Api-Key": this.#config.apiKey,
-      "X-Timestamp": String(timestamp),
-      "X-Signature": signature,
+      ...(await this.#authHeaders(method, url, rawBody)),
     };
     if (rawBody !== "") {
       headers["Content-Type"] = "application/json";
@@ -143,7 +145,7 @@ export class HttpClient {
       });
       const text = await response.text();
 
-      return parseResponse(response, text);
+      return parseResponse(response, text, this.#signer.kind);
     } catch (cause) {
       const timedOut = controller.signal.aborted;
       const message = timedOut
@@ -159,6 +161,39 @@ export class HttpClient {
       clearTimeout(timer);
     }
   }
+
+  /** The headers that prove who sends this attempt: one kind only, never both. */
+  async #authHeaders(method: string, url: URL, rawBody: string): Promise<Record<string, string>> {
+    const signer = this.#signer;
+    if (signer.kind === "accessToken") {
+      return { Authorization: `Bearer ${signer.accessToken}` };
+    }
+
+    // A new timestamp per attempt: a retry signs again instead of replaying an old signature.
+    const timestamp = Math.floor(Date.now() / 1000);
+    const signature = await signRequest(signer.key, {
+      timestamp,
+      method,
+      path: url.pathname + url.search,
+      rawBody,
+    });
+
+    return {
+      "X-Api-Key": signer.apiKey,
+      "X-Timestamp": String(timestamp),
+      "X-Signature": signature,
+    };
+  }
+}
+
+function signerFor(credentials: Credentials): Signer {
+  if (credentials.kind === "accessToken") return credentials;
+
+  return {
+    kind: "apiKey",
+    apiKey: credentials.apiKey,
+    key: importHmacKey(credentials.secretKey),
+  };
 }
 
 type Outcome =
@@ -169,7 +204,7 @@ type Outcome =
       retryAfterSeconds: number | null;
     };
 
-function parseResponse(response: Response, text: string): Outcome {
+function parseResponse(response: Response, text: string, credentials: Credentials["kind"]): Outcome {
   const envelope = parseJson(text);
   const retryAfterSeconds = parseRetryAfter(response.headers.get("retry-after"));
 
@@ -182,7 +217,7 @@ function parseResponse(response: Response, text: string): Outcome {
 
   return {
     kind: "error",
-    error: apiError(response.status, envelope, retryAfterSeconds),
+    error: apiError(response.status, envelope, retryAfterSeconds, credentials),
     retryAfterSeconds,
   };
 }
@@ -192,11 +227,12 @@ function apiError(
   status: number,
   envelope: unknown,
   retryAfterSeconds: number | null,
+  credentials: Credentials["kind"],
 ): OhnPayAPIError {
   const error = isErrorEnvelope(envelope) ? envelope.error : null;
   const fields: ApiErrorFields = {
     status,
-    code: typeof error?.code === "string" ? error.code : fallbackCode(status),
+    code: typeof error?.code === "string" ? error.code : fallbackCode(status, credentials),
     message: typeof error?.message === "string" ? error.message : `Ohnpay answered HTTP ${status}`,
     requestId: typeof error?.requestId === "string" ? error.requestId : null,
     details: error?.details ?? null,
@@ -213,8 +249,8 @@ function apiError(
   return new OhnPayAPIError(fields);
 }
 
-function fallbackCode(status: number): string {
-  if (status === 401) return "INVALID_SIGNATURE";
+function fallbackCode(status: number, credentials: Credentials["kind"]): string {
+  if (status === 401) return credentials === "accessToken" ? "INVALID_TOKEN" : "INVALID_SIGNATURE";
   if (status === 404) return "NOT_FOUND";
   if (status === 429) return "RATE_LIMITED";
 

@@ -8,7 +8,7 @@ Full documentation: [docs.ohnpay.com](https://docs.ohnpay.com)
 
 | Package | Runs on | Used for |
 |---|---|---|
-| [`ohnpay`](packages/node) | The merchant's server (Node 18+, Bun, Deno, Cloudflare Workers) | Creating and reading Orders, verifying webhook signatures |
+| [`ohnpay`](packages/node) | The merchant's server (Node 18+, Bun, Deno, Cloudflare Workers) | Creating and reading Orders, verifying webhook signatures, and connecting developer Apps to stores with OAuth |
 | [`@ohnpay/js`](packages/js) | Browser | Showing the payment page in the merchant's website, or sending the customer to it |
 | [`@ohnpay/react`](packages/react) | React 18+ | `<OhnPayCheckout>` and `useOhnPayCheckout()` |
 | [`@ohnpay/vue`](packages/vue) | Vue 3 | `<OhnPayCheckout>` and `useOhnPayCheckout()` |
@@ -177,6 +177,24 @@ In test mode, the payment page has a **Simulate payment (Sandbox)** button. It o
 
 For a store that works end to end, see [`examples/html`](examples/html). How to run it is under [Developing the SDK](#developing-the-sdk).
 
+## Building an App for many stores
+
+If you build a shop plugin, a POS or an ERP that many stores use, do not ask each store for its API key. Create an App at [developer.ohnpay.com](https://developer.ohnpay.com) instead. Each store's Owner connects your App on Ohnpay's consent page, and your server calls the same Merchant API for that store with an access token:
+
+```ts
+import OhnPay, { OhnPayOAuth } from "ohnpay";
+
+const oauth = new OhnPayOAuth({ clientId, clientSecret, mode: "live", redirectUri });
+const { url, state, codeVerifier } = await oauth.authorizeUrl({
+  scopes: ["orders:write", "orders:read", "webhooks:receive", "offline_access"],
+});
+// Redirect the Owner to url. When they come back:
+const tokens = await oauth.exchangeCode(request.url, { state, codeVerifier });
+const ohnpay = new OhnPay({ accessToken: tokens.accessToken, mode: "live" });
+```
+
+An App sees only the Orders it created, cannot refund, and gets Events on its own webhook. The access token works for 15 minutes. Each refresh returns a new refresh token that you must save, and refreshing one store from two places at once disconnects it. Read [Apps (OAuth)](packages/node#apps-oauth) before you write your refresh code.
+
 ## Order statuses
 
 | Status | Meaning | Webhook |
@@ -215,6 +233,7 @@ Set the transfer deadline with `expiresIn`, from 60 to 86400 seconds (default 90
 - [ ] Verify signatures over the raw body, and pass the `expectedMode` you use.
 - [ ] Deduplicate by `eventId`, and ship only once per Order.
 - [ ] In Live, use the Live API key, secret key and webhook secret. Never mix them with Sandbox.
+- [ ] Apps: keep the Client Secret and every token on the server, check `state` with `oauth.exchangeCode()`, refresh each store under a lock, and save the new refresh token every time.
 - [ ] With a Content Security Policy, add `https://js.ohnpay.com` to `script-src`, and `https://checkout.ohnpay.com` and `https://sandbox-checkout.ohnpay.com` to `frame-src`.
 
 ## Framework examples
