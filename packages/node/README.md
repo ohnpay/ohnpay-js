@@ -169,8 +169,9 @@ const order = await ohnpay.orders.create({ orderId: "A001", amount: "500.00" });
 
 - `exchangeCode` checks `state` before anything else. It throws `OhnPayOAuthError` with `invalid_state` when the redirect back carries no `state` or another one, or when the session lost the saved one. Do not catch that and exchange the code anyway: the check stops someone from connecting their own store to another person's account in your system.
 - Always ask for `offline_access`. Without it there is no refresh token, and the Owner must approve again every time the access token expires.
-- The Owner may untick `webhooks:receive` on the consent page, so check `tokens.scopes`.
+- The Owner allows every scope you ask for or none, so ask only for the scopes your App uses.
 - Only the store's Owner can connect an App, and on Live they confirm with two-factor authentication. The Owner picks the store on Ohnpay's page, so connect one store per authorization.
+- An App may send `embedOrigin` to `orders.create`: the origin the Customer is buying on, where that Order's checkout may be embedded even if the store never added it to its Allowed origins. A store's own API key cannot send it.
 - Use one `OhnPayOAuth` per mode. Live and Sandbox have their own Client ID, Client Secret and tokens, and a token of one mode never works in the other.
 
 ### Refreshing tokens

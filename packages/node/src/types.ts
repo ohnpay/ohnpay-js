@@ -100,6 +100,12 @@ export interface CreateOrderParams {
   /** https URL for this Order's webhooks; defaults to the store's URL for the mode. */
   webhookUrl?: string;
   /**
+   * Apps only: the full origin the Customer is buying on, such as
+   * `https://shop.example`. This Order's checkout may be embedded there as well
+   * as on the store's Allowed origins. A store's own API key gets `VALIDATION_ERROR`.
+   */
+  embedOrigin?: string;
+  /**
    * The Pay options the customer may use for this Order; defaults to `["BANK_SLIP"]`.
    * One the store cannot take now answers `VALIDATION_ERROR` on `paymentMethods`.
    */
@@ -157,7 +163,7 @@ export interface Payment {
   /** The issuer's reference: `transRef` for a bank slip, the charge ID for Beam. */
   reference: string;
   senderBank: string | null;
-  /** Always masked, e.g. `นาย ส***`. */
+  /** The sender's name as the bank or provider gives it; most banks already hide part of it. */
   senderName: string | null;
   transferredAt: string;
   [field: string]: unknown;
@@ -188,6 +194,8 @@ export interface Order {
   status: OrderStatus;
   description: string | null;
   source: OrderSource;
+  /** The origin an App named for embedding this Order's checkout, or `null`. */
+  embedOrigin: string | null;
   amount: Amount;
   fee: Amount;
   totalAmount: Amount;
@@ -429,8 +437,7 @@ export type ApiErrorCode = Open<
  * - `orders:write`: `orders.create`, `payOptions.list`, `orders.cancel`.
  * - `orders:read`: `orders.retrieve`, `orders.retrieveByOrderId`, `orders.webhooks.list`.
  * - `webhooks:receive`: the App's webhook gets Events of the Orders it created at
- *   this store; with `orders:read`, also `orders.webhooks.resend`. The Owner may
- *   untick it, so check `scopes` of the tokens.
+ *   this store; with `orders:read`, also `orders.webhooks.resend`.
  * - `offline_access`: a refresh token. Always ask for it: without one the App
  *   must send the Owner through the consent page again every 15 minutes.
  */
