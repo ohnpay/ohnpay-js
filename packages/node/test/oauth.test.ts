@@ -10,7 +10,7 @@ import {
 } from "../src/index.ts";
 import { fakeFetch } from "./helpers.ts";
 
-const CLIENT_ID = "app_01JBXA";
+const CLIENT_ID = "cli_01JBXA";
 const CLIENT_SECRET = "c2VjcmV0LW9mLXRoZS1hcHAtZm9yLXRlc3Rz";
 const REDIRECT_URI = "https://plugin.example/ohnpay/callback";
 const SCOPES = ["orders:write", "orders:read", "webhooks:receive", "offline_access"];

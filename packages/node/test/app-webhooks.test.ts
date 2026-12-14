@@ -15,7 +15,7 @@ const orderBody = JSON.stringify({
   type: "order.paid",
   mode: "live",
   createdAt: "2026-12-14T09:59:58+07:00",
-  merchantId: "mer_01JBX1",
+  merchantId: "mch_01JBX1",
   appConnectionId: "apc_01JBX2",
   data: {
     order: {
@@ -32,12 +32,12 @@ const revokedBody = JSON.stringify({
   type: "app_connection.revoked",
   mode: "live",
   createdAt: "2026-12-14T09:59:59+07:00",
-  merchantId: "mer_01JBX1",
+  merchantId: "mch_01JBX1",
   appConnectionId: "apc_01JBX2",
   data: {
     appConnection: {
       appConnectionId: "apc_01JBX2",
-      merchantId: "mer_01JBX1",
+      merchantId: "mch_01JBX1",
       revokedAt: "2026-12-14T09:59:59+07:00",
     },
   },
@@ -69,9 +69,9 @@ describe("verifyAppWebhook", () => {
   test("returns an Order Event with the store and the App connection", async () => {
     const event = await verify(orderBody);
 
-    expect(event.merchantId).toBe("mer_01JBX1");
+    expect(event.merchantId).toBe("mch_01JBX1");
     expect(event.appConnectionId).toBe("apc_01JBX2");
-    expect(describeEvent(event)).toBe("order.paid txn_01 of mer_01JBX1");
+    expect(describeEvent(event)).toBe("order.paid txn_01 of mch_01JBX1");
   });
 
   test("returns app_connection.revoked, which has no Order", async () => {
@@ -121,6 +121,6 @@ describe("verifyAppWebhook", () => {
 
     const event = await verify(futureBody);
 
-    expect(describeEvent(event)).toBe("order.something_new txn_01 of mer_01JBX1");
+    expect(describeEvent(event)).toBe("order.something_new txn_01 of mch_01JBX1");
   });
 });
