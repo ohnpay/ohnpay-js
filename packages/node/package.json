@@ -3,13 +3,13 @@
   "version": "0.1.0-rc.6",
   "description": "Server SDK for the Ohnpay Merchant API: create Orders, read their status, verify webhooks and connect Apps to stores through OAuth.",
   "license": "MIT",
-  "homepage": "https://github.com/sirilerklab/ohnpay-sdk/tree/main/packages/node#readme",
+  "homepage": "https://github.com/ohnpay/ohnpay-js/tree/main/packages/node#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sirilerklab/ohnpay-sdk.git",
+    "url": "git+https://github.com/ohnpay/ohnpay-js.git",
     "directory": "packages/node"
   },
-  "bugs": "https://github.com/sirilerklab/ohnpay-sdk/issues",
+  "bugs": "https://github.com/ohnpay/ohnpay-js/issues",
   "type": "module",
   "sideEffects": false,
   "engines": {
