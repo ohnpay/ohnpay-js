@@ -3,13 +3,13 @@
   "version": "0.1.0-rc.6",
   "description": "React components for Ohnpay checkout: OhnPayCheckout and useOhnPayCheckout.",
   "license": "MIT",
-  "homepage": "https://github.com/sirilerklab/ohnpay-sdk/tree/main/packages/react#readme",
+  "homepage": "https://github.com/ohnpay/ohnpay-js/tree/main/packages/react#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sirilerklab/ohnpay-sdk.git",
+    "url": "git+https://github.com/ohnpay/ohnpay-js.git",
     "directory": "packages/react"
   },
-  "bugs": "https://github.com/sirilerklab/ohnpay-sdk/issues",
+  "bugs": "https://github.com/ohnpay/ohnpay-js/issues",
   "type": "module",
   "sideEffects": false,
   "files": [
