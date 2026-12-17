@@ -6,7 +6,7 @@ export type CheckoutCallbacks = Pick<CheckoutOptions, "onReady" | "onStatus" | "
 
 /**
  * One stable callbacks object that always calls the latest props. Passing new
- * arrow functions on every render must not remount the checkout (SPEC §7.1).
+ * arrow functions on every render must not remount the checkout.
  */
 export function useLatestCallbacks(callbacks: CheckoutCallbacks): Required<CheckoutCallbacks> {
   const latest = useRef(callbacks);

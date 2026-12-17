@@ -14,7 +14,7 @@ declare const OHNPAY_EXTRA_CHECKOUT_ORIGINS: readonly string[] | undefined;
 
 /**
  * Hosts of the checkout page that may run inside the iframe. Only `checkout`
- * hosts: v1 opens Orders a merchant's server created (SPEC §6.1); `buy` links
+ * hosts: v1 opens Orders a merchant's server created; `buy` links
  * are Payment Links that customers open themselves.
  */
 export const CHECKOUT_ORIGINS: readonly string[] = [
@@ -23,7 +23,7 @@ export const CHECKOUT_ORIGINS: readonly string[] = [
   ...(typeof OHNPAY_EXTRA_CHECKOUT_ORIGINS !== "undefined" ? OHNPAY_EXTRA_CHECKOUT_ORIGINS : []),
 ];
 
-/** Version of the postMessage protocol (SPEC §5), separate from the package version. */
+/** Version of the postMessage protocol, separate from the package version. */
 export const PROTOCOL_VERSION = 1;
 
 /** How long the frame has to send `ready` before `frame_load_timeout`. */

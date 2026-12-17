@@ -391,4 +391,8 @@ bun run --cwd examples/html dev
 
 The mock payment page signs and sends webhooks to the sample store's `POST /webhooks/ohnpay`. To use the real API, put `OHNPAY_API_KEY` and `OHNPAY_SECRET_KEY` in `examples/html/.env`, and add `OHNPAY_BASE_URL` and `OHNPAY_WEBHOOK_SECRET` as needed.
 
-The SDK spec is in [`SPEC.md`](SPEC.md) (Thai), and the repo's rules are in [`CLAUDE.md`](CLAUDE.md).
+The repo's rules are in [`CLAUDE.md`](CLAUDE.md). Report a vulnerability as [`SECURITY.md`](SECURITY.md) describes.
+
+## License
+
+[MIT](LICENSE)

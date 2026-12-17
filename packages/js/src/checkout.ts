@@ -23,7 +23,7 @@ export interface FrameCheckoutConfig {
 }
 
 /**
- * A checkout running in an iframe. It listens only to its own frame (SPEC §5.4)
+ * A checkout running in an iframe. It listens only to its own frame
  * and treats every status as display-only.
  */
 class FrameCheckout implements CheckoutHandle {
@@ -127,7 +127,7 @@ class FrameCheckout implements CheckoutHandle {
     });
   }
 
-  /** Move the merchant's page only to the checkout's own origin, compared exactly (SPEC §5.4 rule 3). */
+  /** Move the merchant's page only to the checkout's own origin, compared exactly. */
   #redirect(url: string): void {
     let destination: URL | null = null;
     try {

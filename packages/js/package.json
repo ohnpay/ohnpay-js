@@ -30,7 +30,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
-    "@happy-dom/global-registrator": "^20.0.0"
+    "@happy-dom/global-registrator": "^21.0.4"
   },
   "publishConfig": {
     "access": "public"
