@@ -1,7 +1,7 @@
 import { MAX_FRAME_HEIGHT, MIN_FRAME_HEIGHT, PROTOCOL_VERSION } from "./constants.ts";
 import type { OhnPayError, OrderStatus } from "./types.ts";
 
-/** A message from the checkout frame that passed every check of SPEC §5.4, with its data typed. */
+/** A message from the checkout frame that passed every check, with its data typed. */
 export type FrameMessage =
   | { type: "ready" }
   | { type: "resize"; height: number }

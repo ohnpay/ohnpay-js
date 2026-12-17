@@ -14,7 +14,7 @@ export interface Surface {
 
 /**
  * The iframe of the checkout. No `allow-top-navigation`: the frame cannot move
- * the merchant's page itself; it asks the SDK with `redirect` (SPEC §5.4).
+ * the merchant's page itself; it asks the SDK with `redirect`.
  * `allow-popups-to-escape-sandbox`: the popup the frame opens for a payment
  * provider's page runs that page without our sandbox, which card forms and
  * 3-D Secure need. The frame only ever opens a page of its own origin.

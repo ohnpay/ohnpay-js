@@ -4,7 +4,7 @@
  * - http://localhost:4000 — the shop: its page, its backend (`/api/orders`) and
  *   the local build of `ohnpay.js`.
  * - http://localhost:4001 — the mock checkout: `/e/{txn}` for embedding and `/p/{txn}`
- *   for the full page, speaking the postMessage protocol of SPEC §5.
+ *   for the full page, speaking the checkout postMessage protocol.
  *
  * Both share one in-memory store, standing in for Ohnpay's database. The shop
  * confirms an Order by reading that store from its backend, never from the
@@ -26,7 +26,7 @@ const SHOP_PORT = 4000;
 const CHECKOUT_PORT = 4001;
 const CHECKOUT_ORIGIN = `http://localhost:${CHECKOUT_PORT}`;
 
-/** The mock store's Allowed origins (SPEC §6.4). */
+/** The mock store's Allowed origins. */
 const ALLOWED_ORIGINS = [`http://localhost:${SHOP_PORT}`];
 
 interface MockOrder {
@@ -169,7 +169,7 @@ Bun.serve({
       const order = orders.get(request.params.transactionId);
 
       if (!ALLOWED_ORIGINS.includes(parent)) {
-        // Holds no Order data, so it may be framed anywhere and post with "*" (SPEC §12-Q4).
+        // Holds no Order data, so it may be framed anywhere and post with "*".
         return html(originNotAllowedPage(request.params.transactionId), "*");
       }
 
@@ -329,7 +329,7 @@ function embedPage(order: MockOrder | undefined, transactionId: string, parent: 
   return `<!doctype html><html lang="th"><meta charset="utf-8">
 <style>
   body { margin: 0; font-family: system-ui, sans-serif; color: #0f172a; background: transparent; }
-  /* Leave the top-right corner for the modal close button the SDK places over the frame (SPEC §6.2). */
+  /* Leave the top-right corner for the modal close button the SDK places over the frame. */
   main { padding: 24px 56px 24px 24px; }
   h2 { margin: 0 0 4px; font-size: 18px; }
   .muted { color: #64748b; font-size: 14px; }
@@ -360,7 +360,7 @@ function embedPage(order: MockOrder | undefined, transactionId: string, parent: 
 <script>
   const TXN = ${JSON.stringify(transactionId)};
   const PARENT = ${JSON.stringify(parent)};
-  // Post only to the parent the server checked, never "*" (SPEC §5.4 rule 2).
+  // Post only to the parent the server checked, never "*".
   function send(type, data) {
     parent.postMessage({ source: "ohnpay", version: 1, type, transactionId: TXN, data }, PARENT);
   }
@@ -378,7 +378,7 @@ function embedPage(order: MockOrder | undefined, transactionId: string, parent: 
     extra.style.display = extra.style.display === "block" ? "none" : "block";
   };
   document.getElementById("close").onclick = () => send("close");
-  // Esc inside the frame never reaches the merchant's page, so the frame forwards it (SPEC §6.2).
+  // Esc inside the frame never reaches the merchant's page, so the frame forwards it.
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") send("close");
   });

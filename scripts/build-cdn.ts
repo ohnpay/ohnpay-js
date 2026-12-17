@@ -5,7 +5,7 @@ import { cp, mkdir, rm } from "node:fs/promises";
 import { CDN_ENVIRONMENTS, coreDefine, type CdnEnvironment } from "../cdn/environments.ts";
 import { VERSION } from "../packages/js/src/constants.ts";
 
-/** The core's min+gzip budget, the same as the package build (SPEC §9). */
+/** The core's min+gzip budget, the same as the package build. */
 const SIZE_BUDGET_BYTES = 5120;
 
 /** Live and Sandbox: the hosts every build trusts. */

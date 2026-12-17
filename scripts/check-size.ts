@@ -1,4 +1,4 @@
-// Fails a build when a bundle grows past its min+gzip budget (SPEC §9).
+// Fails a build when a bundle grows past its min+gzip budget.
 // bun scripts/check-size.ts <entry> <budget bytes> [external…]
 const [entry, budget, ...external] = process.argv.slice(2);
 if (!entry || !budget) throw new Error("usage: check-size.ts <entry> <budget bytes> [external…]");
