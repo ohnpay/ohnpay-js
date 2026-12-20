@@ -19,6 +19,7 @@
     // Workspace packages resolve to their source, so tests and examples need no build first.
     // Builds mark them external, so published code imports the real package.
     "paths": {
+      "ohnpay": ["./packages/node/src/index.ts"],
       "@ohnpay/js": ["./packages/js/src/index.ts"],
       "@ohnpay/react": ["./packages/react/src/index.ts"],
       "@ohnpay/vue": ["./packages/vue/src/index.ts"]

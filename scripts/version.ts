@@ -1,7 +1,7 @@
 // One version for every package and for the VERSION constants in the code.
 //   bun scripts/version.ts check [expected]   fails when they differ (CI, release tag)
 //   bun scripts/version.ts set <version>      writes the version everywhere
-const PACKAGES = ["packages/js", "packages/node", "packages/react", "packages/vue"];
+const PACKAGES = ["packages/js", "packages/node", "packages/react", "packages/vue", "packages/medusa"];
 
 /** Files with a `VERSION = "x.y.z"` constant that the code sends or exposes. */
 const VERSION_CONSTANTS = ["packages/js/src/constants.ts", "packages/node/src/version.ts"];

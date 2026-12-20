@@ -1,0 +1,54 @@
+{
+  "name": "@ohnpay/medusa",
+  "version": "0.1.0-rc.6",
+  "private": true,
+  "description": "Ohnpay payment provider for Medusa v2: send customers to pay, and place the order once Ohnpay verified the payment.",
+  "license": "MIT",
+  "homepage": "https://github.com/ohnpay/ohnpay-js/tree/main/packages/medusa#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ohnpay/ohnpay-js.git",
+    "directory": "packages/medusa"
+  },
+  "bugs": "https://github.com/ohnpay/ohnpay-js/issues",
+  "keywords": [
+    "medusa-v2",
+    "medusa-plugin-integration",
+    "medusa-plugin-payment"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "scripts": {
+    "build": "rm -rf dist && bun build src/index.ts --outfile dist/index.js --format esm --target node --external '@medusajs/*' --external ohnpay && bun build src/index.ts --outfile dist/index.cjs --format cjs --target node --external '@medusajs/*' --external ohnpay && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "ohnpay": "workspace:^"
+  },
+  "peerDependencies": {
+    "@medusajs/framework": "^2.25.0"
+  },
+  "devDependencies": {
+    "@medusajs/framework": "2.25.0",
+    "@types/node": "^22"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
