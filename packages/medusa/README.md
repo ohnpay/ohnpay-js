@@ -9,9 +9,9 @@ Customers transfer money straight to the merchant's own account. Ohnpay checks t
 ## How it works
 
 1. The customer picks Ohnpay, and Medusa creates a payment session. The provider creates one Ohnpay Order for it.
-2. The storefront sends the customer to the session's `data.paymentUrl`.
+2. The storefront opens the session's `data.paymentUrl` as a modal, inline or full-screen page.
 3. Ohnpay sends `order.paid` to Medusa. The provider verifies the signature, reads the Order again from the API, and Medusa places the order, even if the customer closed the browser.
-4. The customer returns to your `redirectUrl`, and the storefront completes the cart. Whichever of 3 and 4 comes first places the order; the other finds it done.
+4. When the customer has paid, the storefront completes the cart. Whichever of 3 and 4 comes first places the order; the other finds it done.
 
 ## Set up
 
@@ -75,26 +75,62 @@ In Medusa Admin, open **Settings → Regions**, edit your THB region, and add Oh
 
 ## Storefront
 
-Start a payment session, then send the customer to pay:
+Install the browser SDK in your storefront:
 
-```ts
-const { payment_collection } = await sdk.store.payment.initiatePaymentSession(cart, {
-  provider_id: "pp_ohnpay_ohnpay",
-});
-
-const session = payment_collection.payment_sessions?.find(
-  (session) => session.provider_id === "pp_ohnpay_ohnpay",
-);
-
-window.location.href = session.data.paymentUrl;
+```bash
+npm install @ohnpay/js
 ```
 
-On the page at `redirectUrl`, complete the cart. Medusa refuses with an error until Ohnpay confirms the payment, so read the session to tell why:
+### Choose how the payment page appears
+
+| `mode` | What the customer sees | Allowed origins |
+|---|---|---|
+| `"modal"` | A window over your checkout page | Needed |
+| `"inline"` | The payment page inside an element of your checkout page | Needed |
+| `"redirect"` | The full-screen payment page, then back to `redirectUrl` | Not needed |
+
+For `modal` and `inline`, add your storefront's origin, such as `https://shop.example`, to Allowed origins in the Merchant portal. Set `redirectUrl` in every mode: for `redirect` it is the way back, and in the other two the SDK sends the customer to the full-screen page when the browser blocks cookies in frames.
+
+### Start the payment
+
+```ts
+import { loadOhnPay, type CheckoutMode } from "@ohnpay/js";
+
+const PROVIDER_ID = "pp_ohnpay_ohnpay";
+
+/** Pick one for your store: "modal", "inline" or "redirect". */
+const CHECKOUT_MODE: CheckoutMode = "modal";
+
+export async function payWithOhnpay(cart: HttpTypes.StoreCart, onPaid: () => void) {
+  const { payment_collection } = await sdk.store.payment.initiatePaymentSession(cart, {
+    provider_id: PROVIDER_ID,
+  });
+  const session = payment_collection.payment_sessions?.find(
+    (session) => session.provider_id === PROVIDER_ID,
+  );
+
+  const ohnpay = await loadOhnPay({ locale: "th" });
+
+  return ohnpay.checkout({
+    paymentUrl: session!.data.paymentUrl as string,
+    mode: CHECKOUT_MODE,
+    container: "#ohnpay", // Used by "inline" only
+    onStatus: ({ status }) => {
+      if (status === "PAID") onPaid(); // Only a hint: completeCart below asks the server
+    },
+    onError: (error) => console.error(error.code, error.message),
+  });
+}
+```
+
+### Finish the order
+
+Call `completeCart` from `onPaid` with `modal` and `inline`, and on the page at `redirectUrl` with `redirect`. Medusa refuses with an error until Ohnpay confirms the payment:
 
 ```ts
 type Result = { state: "paid"; orderId: string } | { state: "waiting" } | { state: "expired" };
 
-export async function finishCheckout(cartId: string): Promise<Result> {
+export async function completeCart(cartId: string): Promise<Result> {
   try {
     const result = await sdk.store.cart.complete(cartId);
     if (result.type === "order") return { state: "paid", orderId: result.order.id };
@@ -111,10 +147,22 @@ export async function finishCheckout(cartId: string): Promise<Result> {
 }
 ```
 
-- `waiting`: the slip is being checked, or the amount did not match and the merchant has to decide. Call it again every few seconds, and tell the customer they may close the page.
+- `waiting`: the slip is being checked, or the amount did not match and the merchant has to decide. Tell the customer they may close the page: the webhook places the order.
 - `expired`: create a new payment session to get a new `paymentUrl`.
 
-Never treat a visit to `redirectUrl` as a payment. Its query string holds only IDs, and the customer can change it.
+To update the page while it waits, read the cart every few seconds. Once it has `completed_at`, the webhook has placed the order, and `completeCart` returns it:
+
+```ts
+export async function isCartCompleted(cartId: string): Promise<boolean> {
+  const { cart } = await sdk.store.cart.retrieve(cartId, { fields: "id,completed_at" });
+
+  return Boolean((cart as { completed_at?: string | null }).completed_at);
+}
+```
+
+Do not call `completeCart` in a loop. Each refused call makes Medusa create an order and undo it, which uses up an order number and leaves gaps.
+
+Never treat `onStatus` or a visit to `redirectUrl` as a payment: the customer can fake both.
 
 ## What to know
 
