@@ -284,6 +284,43 @@ describe("modal", () => {
     }
   });
 
+  test("on a large screen the close button floats on the dialog's corner, clear of the checkout", () => {
+    const { iframe, overlay } = modal();
+    const button = overlay()!.querySelector("button") as HTMLButtonElement;
+    const dialog = overlay()!.querySelector("[role=dialog]") as HTMLElement;
+
+    expect(button.parentElement).toBe(dialog);
+    expect(button.style.position).toBe("absolute");
+    expect(button.style.top).toBe("-14px");
+    expect(button.style.right).toBe("-14px");
+    // Nothing clips it, so the iframe rounds its own corners.
+    expect(dialog.style.overflow).toBe("");
+    expect(iframe.style.borderRadius).toBe("16px");
+  });
+
+  test("on a phone the close button sits in a bar above the iframe, never over it", () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      ...matchMedia.call(window, query),
+      matches: query.includes("max-width"),
+      addEventListener() {},
+      removeEventListener() {},
+    })) as typeof window.matchMedia;
+
+    try {
+      const { iframe, overlay } = modal();
+      const button = overlay()!.querySelector("button") as HTMLButtonElement;
+      const bar = button.parentElement as HTMLElement;
+
+      expect(bar.getAttribute("role")).toBeNull();
+      expect(bar.style.display).toBe("flex");
+      expect(bar.nextElementSibling).toBe(iframe);
+      expect(button.style.position).toBe("static");
+    } finally {
+      window.matchMedia = matchMedia;
+    }
+  });
+
   test("the close button and a close message close it once", () => {
     const { iframe, onClose, overlay } = modal();
 
