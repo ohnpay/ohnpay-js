@@ -76,11 +76,23 @@ const MAX_MODAL_HEIGHT_SHARE = 0.9;
 /** Length of the modal's open and close animation, in milliseconds. */
 const MODAL_ANIMATION_MS = 180;
 
+/** Corner radius of the dialog on a large screen; the iframe takes it too. */
+const DESKTOP_RADIUS = 16;
+
+/** Height of the bar above the iframe on a phone, which holds the close button. */
+const MOBILE_BAR_HEIGHT = 52;
+
+/** Size of the round close button; 36px, with 44px of target on a phone through the bar. */
+const CLOSE_BUTTON_SIZE = 36;
+
 /**
  * Modal: a full-screen overlay with the iframe in the middle and a close button.
- * Esc and the button call `onClose`. Body scroll is locked while open and
- * restored, with focus, on remove. It fades and rises in on open and plays
- * that backwards on remove.
+ * The button never covers the checkout (SPEC §6.2): on a large screen it floats
+ * on the dialog's top-right corner, half outside it; on a phone, where the
+ * dialog fills the screen, it sits in a bar above the iframe. Esc and the
+ * button call `onClose`. Body scroll is locked while open and restored, with
+ * focus, on remove. It fades and rises in on open and plays that backwards on
+ * remove.
  */
 export function mountModal(iframe: HTMLIFrameElement, locale: Locale, onClose: () => void): Surface {
   const previousFocus = document.activeElement as HTMLElement | null;
@@ -103,17 +115,30 @@ export function mountModal(iframe: HTMLIFrameElement, locale: Locale, onClose: (
   dialog.setAttribute("role", "dialog");
   dialog.setAttribute("aria-modal", "true");
   dialog.setAttribute("aria-label", iframe.title);
+  // No `overflow: hidden`: the close button floats past the corner on a large screen.
   Object.assign(dialog.style, {
     position: "relative",
     boxSizing: "border-box",
+    display: "flex",
+    flexDirection: "column",
     background: "#fff",
-    overflow: "hidden",
+  });
+
+  const bar = document.createElement("div");
+  Object.assign(bar.style, {
+    flex: "none",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    boxSizing: "border-box",
+    height: `${MOBILE_BAR_HEIGHT}px`,
+    padding: "0 8px",
+    borderBottom: "1px solid rgba(15, 23, 42, 0.08)",
   });
 
   const closeButton = createCloseButton(locale);
   closeButton.addEventListener("click", onClose);
 
-  dialog.append(closeButton, iframe);
+  dialog.append(bar, iframe);
   overlay.append(dialog);
   document.body.append(overlay);
   document.body.style.overflow = "hidden";
@@ -126,7 +151,15 @@ export function mountModal(iframe: HTMLIFrameElement, locale: Locale, onClose: (
         maxWidth: "none",
         borderRadius: "0",
       });
-      iframe.style.height = "100%";
+      bar.style.display = "flex";
+      bar.append(closeButton);
+      placeCloseButton(closeButton, "bar");
+      Object.assign(iframe.style, {
+        height: "auto",
+        flex: "1 1 auto",
+        minHeight: "0",
+        borderRadius: "0",
+      });
       return;
     }
 
@@ -134,9 +167,17 @@ export function mountModal(iframe: HTMLIFrameElement, locale: Locale, onClose: (
       width: `calc(100% - ${DESKTOP_MARGIN * 2}px)`,
       height: "auto",
       maxWidth: "480px",
-      borderRadius: "16px",
+      borderRadius: `${DESKTOP_RADIUS}px`,
     });
-    iframe.style.height = `${Math.min(MODAL_HEIGHT, Math.floor(window.innerHeight * MAX_MODAL_HEIGHT_SHARE))}px`;
+    bar.style.display = "none";
+    dialog.append(closeButton);
+    placeCloseButton(closeButton, "corner");
+    Object.assign(iframe.style, {
+      height: `${Math.min(MODAL_HEIGHT, Math.floor(window.innerHeight * MAX_MODAL_HEIGHT_SHARE))}px`,
+      flex: "none",
+      // The dialog no longer clips its children, so the iframe rounds its own corners.
+      borderRadius: `${DESKTOP_RADIUS}px`,
+    });
   }
 
   function onKeyDown(event: KeyboardEvent): void {
@@ -225,24 +266,49 @@ function createCloseButton(locale: Locale): HTMLButtonElement {
   button.append(createCrossIcon());
 
   Object.assign(button.style, {
-    position: "absolute",
-    top: "8px",
-    right: "8px",
     zIndex: "1",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    width: "36px",
-    height: "36px",
+    width: `${CLOSE_BUTTON_SIZE}px`,
+    height: `${CLOSE_BUTTON_SIZE}px`,
     padding: "0",
-    border: "0",
-    borderRadius: "18px",
-    background: "rgba(15, 23, 42, 0.08)",
+    borderRadius: `${CLOSE_BUTTON_SIZE / 2}px`,
     color: "#0f172a",
     cursor: "pointer",
   });
 
   return button;
+}
+
+/**
+ * Where the close button sits: floating on the dialog's corner, centred on it
+ * and white with a shadow so it reads over the overlay; or in the phone's bar
+ * as a plain grey circle.
+ */
+function placeCloseButton(button: HTMLButtonElement, place: "corner" | "bar"): void {
+  const offset = `${-CLOSE_BUTTON_SIZE / 2 + 4}px`;
+
+  if (place === "corner") {
+    Object.assign(button.style, {
+      position: "absolute",
+      top: offset,
+      right: offset,
+      border: "1px solid rgba(15, 23, 42, 0.08)",
+      background: "#fff",
+      boxShadow: "0 4px 12px rgba(15, 23, 42, 0.18)",
+    });
+    return;
+  }
+
+  Object.assign(button.style, {
+    position: "static",
+    top: "",
+    right: "",
+    border: "0",
+    background: "rgba(15, 23, 42, 0.08)",
+    boxShadow: "none",
+  });
 }
 
 function createCrossIcon(): SVGSVGElement {
