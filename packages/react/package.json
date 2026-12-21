@@ -1,6 +1,6 @@
 {
   "name": "@ohnpay/react",
-  "version": "0.1.0-rc.6",
+  "version": "0.1.0-rc.7",
   "description": "React components for Ohnpay checkout: OhnPayCheckout and useOhnPayCheckout.",
   "license": "MIT",
   "homepage": "https://github.com/ohnpay/ohnpay-js/tree/main/packages/react#readme",
