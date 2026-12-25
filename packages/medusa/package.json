@@ -1,6 +1,6 @@
 {
   "name": "@ohnpay/medusa",
-  "version": "0.1.0-rc.7",
+  "version": "0.1.0",
   "private": true,
   "description": "Ohnpay payment provider for Medusa v2: send customers to pay, and place the order once Ohnpay verified the payment.",
   "license": "MIT",
