@@ -1,5 +1,5 @@
 /** Version of the core, exposed as `OhnPay.version`. Keep it equal to package.json. */
-export const VERSION = "0.1.0-rc.7";
+export const VERSION = "0.1.0";
 
 /** Where the npm loader fetches the core. Changes inside `v1/` must never break a caller. */
 export const SCRIPT_URL = "https://js.ohnpay.com/v1/ohnpay.js";
