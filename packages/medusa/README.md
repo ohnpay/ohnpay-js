@@ -4,8 +4,6 @@
 
 Customers transfer money straight to the merchant's own account. Ohnpay checks that the customer really paid, then Medusa places the order. Ohnpay never receives or holds the money.
 
-> Not on npm yet. Tested with Medusa 2.25.
-
 ## How it works
 
 1. The customer picks Ohnpay, and Medusa creates a payment session. The provider creates one Ohnpay Order for it.
@@ -16,6 +14,10 @@ Customers transfer money straight to the merchant's own account. Ohnpay checks t
 ## Set up
 
 You need Medusa 2.25 or later, Node 22.22 or later, and a region that uses THB.
+
+```bash
+npm install @ohnpay/medusa
+```
 
 ### 1. Register the provider
 

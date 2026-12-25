@@ -22,19 +22,19 @@
     },
     "packages/js": {
       "name": "@ohnpay/js",
-      "version": "0.1.0-rc.6",
+      "version": "0.1.0",
       "devDependencies": {
         "@happy-dom/global-registrator": "^21.0.4",
       },
     },
     "packages/medusa": {
       "name": "@ohnpay/medusa",
-      "version": "0.1.0-rc.6",
+      "version": "0.1.0",
       "dependencies": {
         "ohnpay": "workspace:^",
       },
       "devDependencies": {
-        "@medusajs/framework": "2.25.0",
+        "@medusajs/framework": "2.25.4",
         "@types/node": "^22",
       },
       "peerDependencies": {
@@ -43,11 +43,11 @@
     },
     "packages/node": {
       "name": "ohnpay",
-      "version": "0.1.0-rc.6",
+      "version": "0.1.0",
     },
     "packages/react": {
       "name": "@ohnpay/react",
-      "version": "0.1.0-rc.6",
+      "version": "0.1.0",
       "dependencies": {
         "@ohnpay/js": "workspace:^",
       },
@@ -63,7 +63,7 @@
     },
     "packages/vue": {
       "name": "@ohnpay/vue",
-      "version": "0.1.0-rc.6",
+      "version": "0.1.0",
       "dependencies": {
         "@ohnpay/js": "workspace:^",
       },
@@ -202,27 +202,27 @@
 
     "@js-sdsl/ordered-map": ["@js-sdsl/ordered-map@4.4.2", "", {}, "sha512-iUKgm52T8HOE/makSxjqoWhe95ZJA1/G1sYsGev2JDKUSS14KAgg1LHb+Ba+IPow0xflbnSkOsZcO08C7w1gYw=="],
 
-    "@medusajs/cli": ["@medusajs/cli@2.25.0", "", { "dependencies": { "@medusajs/deps": "2.25.0", "@medusajs/telemetry": "2.25.0", "@medusajs/utils": "2.25.0", "@types/express": "^5.0.6", "configstore": "^8.0.0", "dotenv": "^18.0.9", "execa": "^10.2.1", "express": "^5.3.0", "fs-exists-cached": "^1.0.0", "fs-extra": "^11.4.1", "glob": "14.0.6", "inquirer": "^14.2.4", "is-valid-path": "^0.1.1", "meant": "^2.0.1", "ora": "^9.4.1", "prompts": "^2.4.2", "resolve-cwd": "^3.0.0", "stack-trace": "^1.0.0", "ulid": "^3.0.2", "winston": "^3.9.0", "yargs": "^18.2.0" }, "peerDependencies": { "@typescript/typescript6": "^6.0.2" }, "optionalPeers": ["@typescript/typescript6"], "bin": { "medusa": "cli.js" } }, "sha512-ZjY6H5JyzIRwU7GldtIItsNIlwp6mEIMd5Myq6CiBh+OB0UMkLrWOVKO8zRrbkji9/Kc8yahFtlKMILouyLISQ=="],
+    "@medusajs/cli": ["@medusajs/cli@2.25.4", "", { "dependencies": { "@medusajs/deps": "2.25.4", "@medusajs/telemetry": "2.25.4", "@medusajs/utils": "2.25.4", "@types/express": "^5.0.6", "configstore": "^8.0.0", "dotenv": "^18.0.9", "execa": "^10.2.1", "express": "^5.3.0", "fs-exists-cached": "^1.0.0", "fs-extra": "^11.4.1", "glob": "15.0.9", "inquirer": "^14.2.4", "is-valid-path": "^0.1.1", "meant": "^2.0.1", "ora": "^9.4.1", "prompts": "^2.4.2", "resolve-cwd": "^3.0.0", "stack-trace": "^1.0.0", "ulid": "^3.0.2", "winston": "^3.9.0", "yargs": "^18.2.0" }, "peerDependencies": { "@typescript/typescript6": "^6.0.2" }, "optionalPeers": ["@typescript/typescript6"], "bin": { "medusa": "cli.js" } }, "sha512-zBcoTbZnwJxX60SPfCyQ/zlOa6oNPOV+dc67Gyt/74C3SBRbAsONr3H/inS+JA1J3myCp9Hg54WBpT1x60oUqg=="],
 
-    "@medusajs/deps": ["@medusajs/deps@2.25.0", "", { "dependencies": { "@mikro-orm/cli": "6.6.17", "@mikro-orm/core": "6.6.17", "@mikro-orm/knex": "6.6.17", "@mikro-orm/migrations": "6.6.17", "@mikro-orm/postgresql": "6.6.17", "@opentelemetry/api": "^1.10.0", "@opentelemetry/instrumentation-pg": "^0.78.0", "@opentelemetry/resources": "^3.0.0", "@opentelemetry/sdk-node": "^0.301.2", "@opentelemetry/sdk-trace": "^3.0.0", "awilix": "^14.0.2", "pg": "^8.23.1", "zod": "4.6.7" } }, "sha512-dPfSNGuoFm1F7gJUz/ZRYU2f7fBuv8zs1xM0BG55ZiL01Ky9rv2LJdOYRbtRvKJk2Fg/7xOxhNZxiTTz15FsxA=="],
+    "@medusajs/deps": ["@medusajs/deps@2.25.4", "", { "dependencies": { "@mikro-orm/cli": "6.6.17", "@mikro-orm/core": "6.6.17", "@mikro-orm/knex": "6.6.17", "@mikro-orm/migrations": "6.6.17", "@mikro-orm/postgresql": "6.6.17", "@opentelemetry/api": "^1.10.0", "@opentelemetry/instrumentation-pg": "^0.78.0", "@opentelemetry/resources": "^3.0.0", "@opentelemetry/sdk-node": "^0.301.2", "@opentelemetry/sdk-trace": "^3.0.0", "awilix": "^14.0.2", "pg": "^8.23.1", "zod": "4.6.7" } }, "sha512-0hdY9fP5a/Ec4rHTv3e07+5DVGrPSYdxnKuhdAkp2qPF4H5f9FqnjgzeTZp4QZ1wG+HnXAAo2dS0nU0giPDpsw=="],
 
-    "@medusajs/framework": ["@medusajs/framework@2.25.0", "", { "dependencies": { "@aws-sdk/client-dynamodb": "^3.1156.0", "@jercle/yargonaut": "^1.1.5", "@medusajs/deps": "2.25.0", "@medusajs/modules-sdk": "2.25.0", "@medusajs/orchestration": "2.25.0", "@medusajs/telemetry": "2.25.0", "@medusajs/types": "2.25.0", "@medusajs/utils": "2.25.0", "@medusajs/workflows-sdk": "2.25.0", "@types/express": "^5.0.6", "chokidar": "^6.0.0", "compression": "^1.8.2", "connect-dynamodb": "^3.0.5", "connect-redis": "11.0.0", "cookie-parser": "^1.4.6", "cors": "^2.8.5", "express": "^5.3.0", "express-session": "^1.19.0", "glob": "14.0.6", "http-errors": "2.0.1", "jsonwebtoken": "^9.0.2", "lodash.memoize": "^4.1.2", "morgan": "^1.12.0", "path-to-regexp": "^9.0.0", "redis": "^6.3.0", "tsconfig-paths": "^4.2.0", "zod-validation-error": "5.0.0" }, "peerDependencies": { "@medusajs/cli": "2.25.0" }, "bin": { "medusa-mikro-orm": "dist/mikro-orm-cli/bin.js" } }, "sha512-qNzH/cp24pCNV2KyV7iWSvnG0JdcVRBtYpFR3997MtG2Eiqqm5NdaNceJ0M/O4tVa8CZQSI4wYcnUpv/ukBsXw=="],
+    "@medusajs/framework": ["@medusajs/framework@2.25.4", "", { "dependencies": { "@aws-sdk/client-dynamodb": "^3.1156.0", "@jercle/yargonaut": "^1.1.5", "@medusajs/deps": "2.25.4", "@medusajs/modules-sdk": "2.25.4", "@medusajs/orchestration": "2.25.4", "@medusajs/telemetry": "2.25.4", "@medusajs/types": "2.25.4", "@medusajs/utils": "2.25.4", "@medusajs/workflows-sdk": "2.25.4", "@types/express": "^5.0.6", "chokidar": "^6.0.0", "compression": "^1.8.2", "connect-dynamodb": "^3.0.5", "connect-redis": "11.0.0", "cookie-parser": "^1.4.6", "cors": "^2.8.5", "express": "^5.3.0", "express-session": "^1.19.0", "glob": "15.0.9", "http-errors": "2.0.1", "jsonwebtoken": "^9.0.2", "lodash.memoize": "^4.1.2", "morgan": "^1.12.0", "path-to-regexp": "^9.0.0", "redis": "^6.3.0", "tsconfig-paths": "^4.2.0", "zod-validation-error": "5.0.0" }, "peerDependencies": { "@medusajs/cli": "2.25.4" }, "bin": { "medusa-mikro-orm": "dist/mikro-orm-cli/bin.js" } }, "sha512-zel9qQ/gDwEFbuz/SlQfXGNxw6xStN4tcrP7cYyk+AfnEqOMLk8yTzgSSX3FLU5kvqCr5oFpLajEz98iRuPxSg=="],
 
-    "@medusajs/modules-sdk": ["@medusajs/modules-sdk@2.25.0", "", { "dependencies": { "@medusajs/deps": "2.25.0", "@medusajs/query": "2.25.0", "@medusajs/utils": "2.25.0" } }, "sha512-mgcUELrV6M+8AH89G3iEpTvyKnRtrdgcX2QslLanqW7BuU7IqcBuEkEa8wYpCw94b87QIZWMYfxsFtnf72L3kg=="],
+    "@medusajs/modules-sdk": ["@medusajs/modules-sdk@2.25.4", "", { "dependencies": { "@medusajs/deps": "2.25.4", "@medusajs/query": "2.25.4", "@medusajs/utils": "2.25.4" } }, "sha512-SUG8O4t+kKGwyc+hlY19squfvlrn1CZNWDI1jFDMssoww8RVru7TDp4uPHqYTollJmcLHZu6lQnVCOyqt6hLrQ=="],
 
-    "@medusajs/orchestration": ["@medusajs/orchestration@2.25.0", "", { "dependencies": { "@medusajs/deps": "2.25.0", "@medusajs/utils": "2.25.0", "ulid": "^3.0.2" } }, "sha512-GgmJny2flxPbVFMgoClVtPdGXdFferYDN8VsVhDTiD1ZP9/a7xPoY+gi9dDdTuFMilkPwWBT4ojyEplmIggisg=="],
+    "@medusajs/orchestration": ["@medusajs/orchestration@2.25.4", "", { "dependencies": { "@medusajs/deps": "2.25.4", "@medusajs/utils": "2.25.4", "ulid": "^3.0.2" } }, "sha512-6W84OEY6Ln7wCsnq7TibyS9q1f2RxrQ3tibQse11NkI2JSfjzuWwdNhqtxoMqHdA3KC0Ez9hTVhrz2HpWgfHjg=="],
 
-    "@medusajs/query": ["@medusajs/query@2.25.0", "", { "dependencies": { "@medusajs/deps": "2.25.0", "@medusajs/utils": "2.25.0" } }, "sha512-9jCDgydxvOTX5CeL7qm8ktsMZps1Tr8Z8MzsFqrWa5Efngl6P9yVqIS0tlnT01JA8stUGVuq2z0ar9fhd/f0Tg=="],
+    "@medusajs/query": ["@medusajs/query@2.25.4", "", { "dependencies": { "@medusajs/deps": "2.25.4", "@medusajs/utils": "2.25.4" } }, "sha512-J6TaWJpl24rLDtEgKLy74vBIEDE/Hutrrm7wTjMauao03pURNNjQDgkHFJqHjNT2uGQJUcsEJKNc0EGuPIyK5w=="],
 
-    "@medusajs/telemetry": ["@medusajs/telemetry@2.25.0", "", { "dependencies": { "@babel/runtime": "^8.0.10", "axios": "^1.20.0", "boxen": "^9.0.0", "ci-info": "^4.4.0", "configstore": "^8.0.0", "is-docker": "^4.0.0", "remove-trailing-slash": "^0.1.1" }, "hasInstallScript": true }, "sha512-VQ2blewQ/T/BPLX4e9DVtymWutGSaLCZBv2clg7JBiNwlIkj1ozJ+lax+gN+BzSCEVhvuf83LmaffJqNJHCpUw=="],
+    "@medusajs/telemetry": ["@medusajs/telemetry@2.25.4", "", { "dependencies": { "@babel/runtime": "^8.0.10", "axios": "^1.20.0", "boxen": "^9.0.0", "ci-info": "^4.4.0", "configstore": "^8.0.0", "is-docker": "^4.0.0", "remove-trailing-slash": "^0.1.1" }, "hasInstallScript": true }, "sha512-GpclB277UMAWfmdJyLpCda+wZ50IHXf+XIqgK7ygMmz3yHfP/apBpls8ZpPpV/RoKnLpncBm+twO64OwuNKcQg=="],
 
-    "@medusajs/types": ["@medusajs/types@2.25.0", "", { "dependencies": { "bignumber.js": "^11.1.5" }, "peerDependencies": { "express": "^5.3.0", "redis": "^6.3.0", "vite": ">=5" }, "optionalPeers": ["express", "redis", "vite"] }, "sha512-xPFki1Mht4p9yUP0xPVc8T9N5Wb8f8FV5c9Jlnc/e2AT9pKLJpaHjpG3YPzgaC01qHyPtoGG/lW6QQCgfyNffg=="],
+    "@medusajs/types": ["@medusajs/types@2.25.4", "", { "dependencies": { "bignumber.js": "^11.1.5" }, "peerDependencies": { "express": "^5.3.0", "redis": "^6.3.0", "vite": ">=5" }, "optionalPeers": ["express", "redis", "vite"] }, "sha512-rT6RnJ+dIPu+c7sMyeAX8xarana5rDBRjfZVEHHOWZTvbSONO7gCi7Vs/HYtm3LYfZxzKas2PGgcGNwP2DD7gQ=="],
 
-    "@medusajs/utils": ["@medusajs/utils@2.25.0", "", { "dependencies": { "@graphql-codegen/core": "^7.0.0", "@graphql-codegen/typescript": "^7.0.1", "@graphql-tools/merge": "^10.0.6", "@graphql-tools/schema": "^11.0.6", "@medusajs/deps": "2.25.0", "@types/pluralize": "^0.0.33", "bignumber.js": "^11.1.5", "dotenv": "^18.0.9", "dotenv-expand": "^13.0.0", "graphql": "^17.0.2", "jsonwebtoken": "^9.0.2", "pg-connection-string": "^2.14.1", "pluralize": "^8.0.0", "ulid": "^3.0.2" }, "peerDependencies": { "express": "^5.3.0" } }, "sha512-Oa95Y0Fj12mI+vE9O2IRDSS1M4ZroHm3wHhd7Ri3/87LhepILSf+YjbDvHkKeXeTc5UBwy1ZEN2W+bjrCSL5bA=="],
+    "@medusajs/utils": ["@medusajs/utils@2.25.4", "", { "dependencies": { "@graphql-codegen/core": "^7.0.0", "@graphql-codegen/typescript": "^7.0.1", "@graphql-tools/merge": "^10.0.6", "@graphql-tools/schema": "^11.0.6", "@medusajs/deps": "2.25.4", "@types/pluralize": "^0.0.33", "bignumber.js": "^11.1.5", "dotenv": "^18.0.9", "dotenv-expand": "^13.0.0", "graphql": "^17.0.2", "jsonwebtoken": "^9.0.2", "pg-connection-string": "^2.14.1", "pluralize": "^8.0.0", "ulid": "^3.0.2" }, "peerDependencies": { "express": "^5.3.0" } }, "sha512-uZfjmscHa7CzTKVWpiO4PCFTwrAAb6AYJkfYeRFfri7rLynyLqTpqg70t5YKXHhVT2yT3uo0J/INIp/AjL04cA=="],
 
-    "@medusajs/workflow-engine": ["@medusajs/workflow-engine@2.25.0", "", { "dependencies": { "cron-parser": "^5.10.2", "ulid": "^3.0.2" } }, "sha512-eW9phGb8XMPR3hB6AOzTQf+sPT8CyeJTk/cdetr32k3nf/iaytTdPpSnvRD4pfdjCESLlzegZFjZZdPFZ43GwA=="],
+    "@medusajs/workflow-engine": ["@medusajs/workflow-engine@2.25.4", "", { "dependencies": { "@medusajs/utils": "2.25.4", "cron-parser": "^5.10.2", "ulid": "^3.0.2" } }, "sha512-0Vd6YA+iBaVewCsiK8+LITEkTkpS2GDTKasEoCP/i+j+Ncoy0w4GUOZeIYplwPp3jKx95sBI2AagYqgPxADaYQ=="],
 
-    "@medusajs/workflows-sdk": ["@medusajs/workflows-sdk@2.25.0", "", { "dependencies": { "@medusajs/deps": "2.25.0", "@medusajs/modules-sdk": "2.25.0", "@medusajs/orchestration": "2.25.0", "@medusajs/utils": "2.25.0", "@medusajs/workflow-engine": "2.25.0", "ulid": "^3.0.2" } }, "sha512-PFr5f9Gucxjtq+095tcXJBjZ+ZkKgOQbzeiBj3xlKZ734EOshfQEzuX7aFRORxnP1Na+1STO35KP7vcfLe8F8Q=="],
+    "@medusajs/workflows-sdk": ["@medusajs/workflows-sdk@2.25.4", "", { "dependencies": { "@medusajs/deps": "2.25.4", "@medusajs/modules-sdk": "2.25.4", "@medusajs/orchestration": "2.25.4", "@medusajs/utils": "2.25.4", "@medusajs/workflow-engine": "2.25.4", "ulid": "^3.0.2" } }, "sha512-5g4t1sRPOB5J9I2lwGDjX6FUZ1iyUFoYAtm4IKNmwSHF89YiUTffR41/916Thpuf4JbBvWJ1i23KreGK5DLP3A=="],
 
     "@mikro-orm/cli": ["@mikro-orm/cli@6.6.17", "", { "dependencies": { "@jercle/yargonaut": "1.1.5", "@mikro-orm/core": "6.6.17", "@mikro-orm/knex": "6.6.17", "fs-extra": "11.3.3", "tsconfig-paths": "4.2.0", "yargs": "17.7.2" }, "bin": { "mikro-orm": "cli", "mikro-orm-esm": "esm" } }, "sha512-cQ9HXCVe1L+MXvlg3jNPVGkIgA4ngsH48GoGj3SfxJdrdB7W5JOLuu8dGQrc6HDUvuff78lkBpIy/XROm8t/fg=="],
 
@@ -710,7 +710,7 @@
 
     "getopts": ["getopts@2.3.0", "", {}, "sha512-5eDf9fuSXwxBL6q5HX+dhDj+dslFGWzU5thZ9kNKUkcPtaPdatmUFKwHFrLb/uf/WpA4BHET+AX3Scl56cAjpA=="],
 
-    "glob": ["glob@14.0.6", "", { "dependencies": { "minimatch": "^11.0.5", "minipass": "^7.1.3", "path-scurry": "^3.0.0" } }, "sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw=="],
+    "glob": ["glob@15.0.9", "", { "dependencies": { "minimatch": "^11.0.19", "path-scurry": "^4.1.4" } }, "sha512-EhPyXcDQZ2vj4bNPJp4+W69z70+i0WgA5CwgQhvGfJ7liP7r2hFHBC3n9W6eS/dxWqOgvWLHDw26W/PO7LVsAA=="],
 
     "glob-parent": ["glob-parent@5.1.2", "", { "dependencies": { "is-glob": "^4.0.1" } }, "sha512-AOIgSQCepiJYwP3ARnGx+5VnTu2HBYdzbGP45eLw1vr3zB3vZLeyed1sC9hnbcOc9/SrMyM5RPQrkGz4aS9Zow=="],
 
@@ -848,7 +848,7 @@
 
     "loose-envify": ["loose-envify@1.4.0", "", { "dependencies": { "js-tokens": "^3.0.0 || ^4.0.0" }, "bin": { "loose-envify": "cli.js" } }, "sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q=="],
 
-    "lru-cache": ["lru-cache@11.6.3", "", {}, "sha512-bRx0MIfLd1NVOLmgnbTRw81pAj6UkXquFg2M3n6e2f8Bsw2C3Woh0gNMIgYdeZ8pbiPCEGAMBC1iy1FOjVLosg=="],
+    "lru-cache": ["lru-cache@6.0.0", "", { "dependencies": { "yallist": "^4.0.0" } }, "sha512-Jo6dJ04CmSjuznwJSS3pUeWmd/H0ffTlkXXgwZi+eq1UCmqQwCh+eLsYOYCwY991i2Fah4h1BEMCx4qThGbsiA=="],
 
     "luxon": ["luxon@3.7.2", "", {}, "sha512-vtEhXh/gNjI9Yg1u4jX/0YVPMvxzHuGgCm6tC5kZyb08yjGWGnqAjGJvcXbqQR2P3MyMEFnRbpcdFS6PBcLqew=="],
 
@@ -879,8 +879,6 @@
     "minimatch": ["minimatch@11.0.19", "", { "dependencies": { "@isaacs/nonrecursive-glob-match": "^1.1.8", "brace-expansion": "^5.0.12" } }, "sha512-k74Kq8GIMPEh/ygepGxIYNv/AMT1lf98ckFRB9HnSAkGdEjyXih2Y+kb/jGLU8myZtadZa2ldDunKROH4rEn6Q=="],
 
     "minimist": ["minimist@1.2.8", "", {}, "sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA=="],
-
-    "minipass": ["minipass@7.1.3", "", {}, "sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A=="],
 
     "mnemonist": ["mnemonist@0.38.3", "", { "dependencies": { "obliterator": "^1.6.1" } }, "sha512-2K9QYubXx/NAjv4VLq1d1Ly8pWNC5L3BrixtdkyTegXWJIqY+zLNDhhX/A+ZwWt70tB1S8H4BE8FLYEFyNoOBw=="],
 
@@ -938,7 +936,7 @@
 
     "path-root-regex": ["path-root-regex@0.1.2", "", {}, "sha512-4GlJ6rZDhQZFE0DPVKh0e9jmZ5egZfxTkp7bcRDuPlJXbAwhxcl2dINPUAsjLdejqaLsCeg8axcLjIbvBjN4pQ=="],
 
-    "path-scurry": ["path-scurry@3.0.3", "", { "dependencies": { "lru-cache": "^11.0.0", "minipass": "^7.1.2" } }, "sha512-Ie3c3F+7WJOUCr0r8V8uEunY5Sj4PGFDoBZvFw7JmHJs/+H5GZK+GsIM8tHMcZy7c27Zj+U1NOcVzqlC7tBJpg=="],
+    "path-scurry": ["path-scurry@4.1.5", "", {}, "sha512-yVN2n74Tx+DidAeKDI3u4qjpzNdlbCKQOYZD9pXJ1AD2FiT/ND3t6Mgvh+bMob/wmJMvY3W2dxHHA39EYmx0NA=="],
 
     "path-to-regexp": ["path-to-regexp@9.0.1", "", {}, "sha512-chr6hUVY0v3a2i2VfLvSNuMYXG31fKOc/eTay7y1JqemLvtnHhCY7l6VoF83Q6OZOHajiEOD+P68nn5myU0R7g=="],
 
@@ -1305,8 +1303,6 @@
     "router/debug": ["debug@4.4.3", "", { "dependencies": { "ms": "^2.1.3" }, "peerDependencies": { "supports-color": "*" }, "optionalPeers": ["supports-color"] }, "sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA=="],
 
     "router/path-to-regexp": ["path-to-regexp@8.4.2", "", {}, "sha512-qRcuIdP69NPm4qbACK+aDogI5CBDMi1jKe0ry5rSQJz8JVLsC7jV8XpiJjGRLLol3N+R5ihGYcrPLTno6pAdBA=="],
-
-    "semver/lru-cache": ["lru-cache@6.0.0", "", { "dependencies": { "yallist": "^4.0.0" } }, "sha512-Jo6dJ04CmSjuznwJSS3pUeWmd/H0ffTlkXXgwZi+eq1UCmqQwCh+eLsYOYCwY991i2Fah4h1BEMCx4qThGbsiA=="],
 
     "send/debug": ["debug@4.4.3", "", { "dependencies": { "ms": "^2.1.3" }, "peerDependencies": { "supports-color": "*" }, "optionalPeers": ["supports-color"] }, "sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA=="],
 

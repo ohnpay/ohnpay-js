@@ -1,7 +1,6 @@
 {
   "name": "@ohnpay/medusa",
   "version": "0.1.0",
-  "private": true,
   "description": "Ohnpay payment provider for Medusa v2: send customers to pay, and place the order once Ohnpay verified the payment.",
   "license": "MIT",
   "homepage": "https://github.com/ohnpay/ohnpay-js/tree/main/packages/medusa#readme",
@@ -45,7 +44,7 @@
     "@medusajs/framework": "^2.25.0"
   },
   "devDependencies": {
-    "@medusajs/framework": "2.25.0",
+    "@medusajs/framework": "2.25.4",
     "@types/node": "^22"
   },
   "publishConfig": {
