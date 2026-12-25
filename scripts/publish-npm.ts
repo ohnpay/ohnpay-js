@@ -6,11 +6,12 @@
 // uploads that tarball, adding provenance when NPM_CONFIG_PROVENANCE is true.
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { $ } from "bun";
+import { assertNoKeys } from "./keys.ts";
 
-/** @ohnpay/js first: react and vue depend on it. */
-const PACKAGES = ["packages/js", "packages/node", "packages/react", "packages/vue"];
+/** A package after those it depends on: react and vue need js, medusa needs node. */
+const PACKAGES = ["packages/js", "packages/node", "packages/react", "packages/vue", "packages/medusa"];
 
 const dryRun = process.argv.includes("--dry-run");
 const root = new URL("../", import.meta.url).pathname;
@@ -27,13 +28,15 @@ try {
 async function publish(dir: string): Promise<void> {
   const { name, version } = await Bun.file(join(dir, "package.json")).json();
 
+  // Checked before the skip, so CI checks every package on every push.
+  const tarball = await pack(dir);
+  await checkNoWorkspaceRanges(tarball, name);
+  await checkNoKeys(tarball, name);
+
   if (await isPublished(name, version)) {
     console.log(`${name}@${version} is on npm already, skipped`);
     return;
   }
-
-  const tarball = await pack(dir);
-  await checkNoWorkspaceRanges(tarball, name);
 
   // A prerelease such as 1.2.0-beta.1 must not become `latest` for everyone.
   const tag = version.includes("-") ? "next" : "latest";
@@ -69,4 +72,21 @@ async function checkNoWorkspaceRanges(tarball: string, name: string): Promise<vo
   if (manifest.includes("workspace:")) {
     throw new Error(`${name} still has a workspace: range after packing`);
   }
+}
+
+/** Read every file back out of the tarball: these are the bytes npm would serve to everyone. */
+async function checkNoKeys(tarball: string, name: string): Promise<void> {
+  const directory = await mkdtemp(join(packDir, "check-"));
+  await $`tar -xzf ${tarball} -C ${directory}`;
+
+  const files = new Map<string, string>();
+  for (const entry of await readdir(directory, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+
+    const path = join(entry.parentPath, entry.name);
+    files.set(`${name}/${relative(join(directory, "package"), path)}`, await Bun.file(path).text());
+  }
+
+  assertNoKeys(files);
+  console.log(`${name}: no keys in ${files.size} files`);
 }

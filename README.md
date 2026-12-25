@@ -12,9 +12,9 @@ Full documentation: [docs.ohnpay.com](https://docs.ohnpay.com)
 | [`@ohnpay/js`](packages/js) | Browser | Showing the payment page in the merchant's website, or sending the customer to it |
 | [`@ohnpay/react`](packages/react) | React 18+ | `<OhnPayCheckout>` and `useOhnPayCheckout()` |
 | [`@ohnpay/vue`](packages/vue) | Vue 3 | `<OhnPayCheckout>` and `useOhnPayCheckout()` |
-| [`@ohnpay/medusa`](packages/medusa) | Medusa 2.25+ | Payment provider for Medusa stores. Not on npm yet |
+| [`@ohnpay/medusa`](packages/medusa) | Medusa 2.25+ | Payment provider for Medusa stores |
 
-> The SDKs are at 0.x (release candidates), so some details may still change.
+> The SDKs are at 0.x, so some details may still change.
 
 ## How it works
 

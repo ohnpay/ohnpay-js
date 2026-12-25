@@ -39,6 +39,10 @@ jobs:
       - run: bun run typecheck
       - run: bun test
       - run: bun run build
+      # Both also refuse any Ohnpay key in their output (scripts/keys.ts). Run
+      # here so a key in an npm package stops the release before js.ohnpay.com.
+      - run: bun scripts/build-cdn.ts production
+      - run: bun scripts/publish-npm.ts --dry-run
 
   cdn:
     needs: verify

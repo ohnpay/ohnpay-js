@@ -1,9 +1,10 @@
 // Build the files served at js.ohnpay.com (production) or js-uat.ohnpay.com
 // (staging) into cdn/public, ready for `wrangler deploy --env <environment>`.
 //   bun scripts/build-cdn.ts <environment in cdn/environments.ts>
-import { cp, mkdir, rm } from "node:fs/promises";
+import { cp, mkdir, readdir, rm } from "node:fs/promises";
 import { CDN_ENVIRONMENTS, coreDefine, type CdnEnvironment } from "../cdn/environments.ts";
 import { VERSION } from "../packages/js/src/constants.ts";
+import { assertNoKeys } from "./keys.ts";
 
 /** The core's min+gzip budget, the same as the package build. */
 const SIZE_BUDGET_BYTES = 5120;
@@ -28,6 +29,7 @@ await rm(outDir, { recursive: true, force: true });
 await mkdir(new URL("v1/", outDir), { recursive: true });
 await Bun.write(new URL("v1/ohnpay.js", outDir), core);
 await cp(new URL("cdn/static/", root), outDir, { recursive: true });
+await checkNoKeys();
 
 console.log(`cdn/public: ohnpay.js ${VERSION} for ${environment}`);
 
@@ -78,6 +80,21 @@ function checkTrustedOrigins(core: string, environment: CdnEnvironment): void {
   }
 
   console.log(`trusts: ${[...found].join(", ")}`);
+}
+
+/** Every file in cdn/public goes to everyone who loads the core. A failure here stops the deploy step after it. */
+async function checkNoKeys(): Promise<void> {
+  const files = new Map<string, string>();
+
+  for (const entry of await readdir(outDir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+
+    const path = `${entry.parentPath}/${entry.name}`;
+    files.set(path, await Bun.file(path).text());
+  }
+
+  assertNoKeys(files);
+  console.log(`cdn/public: no keys in ${files.size} files`);
 }
 
 function checkSize(core: string): void {
